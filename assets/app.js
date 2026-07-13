@@ -612,15 +612,22 @@
       message('Die Teams wurden zufällig ausgelost und neu auf die Gruppen verteilt.', 'success');
     });
 
+    byId('teamList').addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || !e.target.matches('[data-player-input]')) return;
+      e.preventDefault(); e.target.closest('form')?.requestSubmit();
+    });
+
     byId('teamList').addEventListener('submit', e => {
       const form = e.target.closest('[data-roster-form]'); if (!form) return;
       e.preventDefault();
-      const team = state.teams[Number(form.dataset.rosterForm)];
+      const teamIndex = Number(form.dataset.rosterForm);
+      const team = state.teams[teamIndex];
       const input = form.querySelector('[data-player-input]');
       const player = input.value.trim(); if (!player || !team) return;
       const roster = state.playersByTeam[team] || (state.playersByTeam[team] = []);
       if (roster.some(name => name.toLowerCase() === player.toLowerCase())) { message('Dieser Spieler ist bereits im Teamkader.', 'error'); return; }
       roster.push(player); saveState('roster'); renderTeams(); renderLineup();
+      byId('teamList').querySelector(`[data-roster-form="${teamIndex}"] [data-player-input]`)?.focus({ preventScroll: true });
       message(`${player} wurde dem Kader von ${team} hinzugefügt.`, 'success');
     });
 
