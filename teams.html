@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teams verwalten · DBD Tournament Control</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="teams">
+  <header class="site-header">
+    <a class="brand" href="index.html"><span class="tally">||||</span><span>DBD Tournament Control</span></a>
+    <nav>
+      <a href="index.html">Steuerung</a>
+      <a class="active" href="teams.html">Teams</a>
+      <a href="scoreboard.html" target="_blank">Live-Punktestand</a>
+      <a href="standings.html" target="_blank">Live-Tabelle</a>
+      <a href="bracket.html" target="_blank">Turnierbaum</a>
+      <a href="rules.html" target="_blank">Punkteregeln</a>
+    </nav>
+  </header>
+  <main class="admin-shell team-manager-shell">
+    <section class="hero compact-hero">
+      <p class="eyebrow">Teamzentrale</p>
+      <h1>Teams & Spieler verwalten</h1>
+      <p>Teams hier anlegen, Kader ohne Unterbrechung eintragen und als Vorlage für kommende Turniere speichern.</p>
+      <a class="text-btn back-control" href="index.html">← Zurück zur Turniersteuerung</a>
+    </section>
+    <div class="team-manager-grid">
+      <section class="panel team-manager-current">
+        <div class="panel-heading"><div><p class="kicker">Aktuelles Turnier</p><h2>Teilnehmende Teams</h2></div><span class="badge" id="manageTeamCount">0 Teams</span></div>
+        <form id="manageTeamForm" class="inline-form team-create-form">
+          <label class="grow">Neues Team<input id="manageTeamName" maxlength="32" required placeholder="Teamname eingeben"></label>
+          <button class="btn" type="submit">Team anlegen</button>
+        </form>
+        <div class="team-tools"><button class="btn secondary" id="manageDrawTeams" type="button">Teams zufällig auslosen</button><small>Mischt die Reihenfolge und verteilt die Teams neu auf die Gruppen.</small></div>
+        <div id="manageTeamList" class="manager-team-list"></div>
+      </section>
+      <aside class="panel team-manager-library">
+        <div class="panel-heading"><div><p class="kicker">Dauerhaft</p><h2>Gespeicherte Vorlagen</h2></div><span class="badge" id="manageLibraryCount">0 Vorlagen</span></div>
+        <p class="muted">Vorlagen bleiben erhalten, wenn du ein Turnier zurücksetzt. Der komplette Spielerkader wird mitgespeichert.</p>
+        <button class="btn" id="manageSaveAll" type="button">Aktuelle Teams als Vorlagen speichern</button>
+        <div id="manageLibraryList" class="manager-library-list"></div>
+      </aside>
+    </div>
+    <p class="form-message manager-message" id="manageMessage" aria-live="polite"></p>
+  </main>
+  <script src="assets/app.js"></script>
+</body>
+</html>

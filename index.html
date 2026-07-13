@@ -11,6 +11,7 @@
     <a class="brand" href="index.html"><span class="tally">||||</span><span>DBD Tournament Control</span></a>
     <nav>
       <a class="active" href="index.html">Steuerung</a>
+      <a href="teams.html">Teams</a>
       <a href="scoreboard.html" target="_blank">Live-Punktestand</a>
       <a href="standings.html" target="_blank">Live-Tabelle</a>
       <a href="bracket.html" target="_blank">Turnierbaum</a>
@@ -48,6 +49,15 @@
             <label class="settings-switch compact"><span><b>K.-o.-Doppelspiele</b><small>Weiterkommen nach beiden Rollen.</small></span><input id="knockoutDoubleRound" type="checkbox"><i></i></label>
           </div>
         </div>
+        <section class="tournament-logic-guide">
+          <div class="logic-guide-heading"><div><b>So funktionieren die Turnierregeln</b><small id="logicCurrentExample">Beispiel für die aktuell gewählte Konfiguration</small></div><span>Kurzerklärung</span></div>
+          <div class="logic-example-grid">
+            <article><span>01</span><div><b>Gruppen-Doppelspiel</b><p>Spiel 1: Team Alpha ist Killer gegen Team Beta. Direkt danach werden in Spiel 2 die Rollen getauscht.</p></div></article>
+            <article><span>02</span><div><b>Gruppen kreuzen</b><p>Die besten zwei aus A und B kommen weiter: Halbfinale 1 ist <strong>A1 gegen B2</strong>, Halbfinale 2 ist <strong>B1 gegen A2</strong>.</p></div></article>
+            <article><span>03</span><div><b>Gesamtrangliste</b><p>Alternativ werden alle Qualifikanten gemeinsam sortiert. Bei vier Teams spielt Platz 1 gegen 4 und Platz 2 gegen 3.</p></div></article>
+            <article><span>04</span><div><b>Gleichstand & Platz 3</b><p>Bei Gleichstand greift die ausgewählte Tie-Break-Regel. Optional spielen die beiden Halbfinal-Verlierer um Platz 3.</p></div></article>
+          </div>
+        </section>
         <div class="scoring-settings-grid">
           <fieldset><legend>Killer</legend>
             <label>Punkte je erstem Hook<input data-scoring="killerFirstHookPoints" type="number" min="0" max="50"></label>
@@ -75,7 +85,7 @@
       </section>
 
       <section class="panel" id="teamPanel">
-        <div class="panel-heading"><div><p class="kicker">02</p><h2>Teams</h2></div><span class="badge">Automatisch</span></div>
+        <div class="panel-heading"><div><p class="kicker">02</p><h2>Teams</h2></div><div class="panel-heading-actions"><span class="badge">Automatisch</span><a class="btn secondary mini" href="teams.html">Große Teamverwaltung öffnen</a></div></div>
         <form id="teamForm" class="inline-form">
           <label class="grow">Teamname<input id="teamName" maxlength="32" required placeholder="z. B. The Fog Walkers"></label>
           <button class="btn" type="submit">Team hinzufügen</button>

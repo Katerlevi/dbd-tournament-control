@@ -316,6 +316,12 @@
         ? ` Gruppen werden gekreuzt: A1–B${state.settings.qualifiersPerGroup} und B1–A${state.settings.qualifiersPerGroup}.`
         : ' Die Qualifikanten werden nach ihrer Gesamtleistung gesetzt.';
       byId('qualificationPreview').textContent = `Je Gruppe qualifizieren sich ${qualification}.${pairing}`;
+      const groupGames = state.settings.groupDoubleRound ? 'zwei Spiele mit Rollenwechsel' : 'ein Einzelspiel';
+      const koGames = state.settings.knockoutDoubleRound ? 'zwei Spiele mit Rollenwechsel' : 'ein Entscheidungsspiel';
+      const logicExample = byId('logicCurrentExample');
+      if (logicExample) logicExample.textContent = state.settings.tournamentFormat === 'groups-ko'
+        ? `Aktuell: ${qualification} · ${state.settings.seedingMode === 'cross-group' ? 'A und B werden gekreuzt' : 'gemeinsame Setzliste'} · Gruppen: ${groupGames} · K.-o.: ${koGames}.`
+        : `Aktuell: reine Gruppenphase · jede Paarung hat ${groupGames}.`;
       byId('showPotentialPoints').checked = state.settings.showPotentialPoints;
       document.querySelectorAll('[data-scoring]').forEach(input => {
         input.value = scoring()[input.dataset.scoring];
@@ -759,6 +765,93 @@
     if (state.current.updatedAt) byId('syncStatus').textContent = `Zuletzt live aktualisiert: ${formatTime(state.current.updatedAt)}`;
   }
 
+  function initTeamManager() {
+    const messageNode = byId('manageMessage');
+    const message = (text, type = '') => { messageNode.textContent = text; messageNode.className = `form-message manager-message ${type}`; };
+
+    function syncHooksAfterRosterChange() {
+      const active = state.current.survivorPlayers || [];
+      const counts = active.map(player => Math.max(0, Math.min(3, Number(state.current.hooksByPlayer[player]) || 0)));
+      state.current.score.killerFirstHooks = Math.min(scoring().killerFirstHookMax, counts.filter(count => count >= 1).length);
+      state.current.score.killerOtherHooks = Math.min(scoring().killerOtherHookMax, counts.reduce((sum, count) => sum + Math.max(0, count - 1), 0));
+    }
+
+    function renderTeamManager() {
+      const groups = deriveGroups();
+      byId('manageTeamCount').textContent = `${state.teams.length} Teams · ${Object.keys(groups).length} Gruppen`;
+      byId('manageTeamList').innerHTML = state.teams.length ? state.teams.map((team, teamIndex) => {
+        const players = state.playersByTeam[team] || [];
+        return `<article class="manager-team-card"><header><span>${String(teamIndex + 1).padStart(2, '0')}</span><div><small>Gruppe ${esc(teamGroup(team))}</small><h3>${esc(team)}</h3></div><button class="icon-btn" type="button" data-manage-remove-team="${teamIndex}">Team löschen</button></header><form data-manage-roster="${teamIndex}"><label>Spieler zum Kader hinzufügen<input data-manage-player maxlength="32" placeholder="Spielername · Enter speichert"></label><button class="btn mini" type="submit">Spieler +</button></form><div class="manager-roster">${players.length ? players.map((player, playerIndex) => `<span><b>${esc(player)}</b><button type="button" data-manage-remove-player="${playerIndex}" data-manage-team="${teamIndex}" aria-label="${esc(player)} entfernen">×</button></span>`).join('') : '<small>Noch keine Spieler eingetragen</small>'}</div></article>`;
+      }).join('') : '<div class="empty-state manager-empty"><b>Noch keine Teams</b><span>Lege oben das erste Team für dieses Turnier an.</span></div>';
+      const templates = Object.keys(teamLibrary).sort((a, b) => a.localeCompare(b, 'de'));
+      byId('manageLibraryCount').textContent = `${templates.length} Vorlage${templates.length === 1 ? '' : 'n'}`;
+      byId('manageLibraryList').innerHTML = templates.length ? templates.map(name => `<article class="manager-template-card"><div><small>${(teamLibrary[name] || []).length} Spieler</small><b>${esc(name)}</b></div><div><button class="text-btn" type="button" data-manage-load-template="${esc(name)}">Ins Turnier</button><button class="icon-btn" type="button" data-manage-delete-template="${esc(name)}">Löschen</button></div></article>`).join('') : '<div class="empty-state"><span>Noch keine Vorlagen gespeichert.</span></div>';
+    }
+
+    byId('manageTeamForm').addEventListener('submit', event => {
+      event.preventDefault(); const input = byId('manageTeamName'), name = input.value.trim(); if (!name) return;
+      if (state.teams.some(team => team.toLowerCase() === name.toLowerCase())) { message('Dieses Team ist bereits im Turnier.', 'error'); return; }
+      state.teams.push(name); state.playersByTeam[name] = []; state.current.fixtureId = '';
+      saveState('team-manager-add'); input.value = ''; renderTeamManager(); input.focus({ preventScroll: true });
+      message(`${name} wurde angelegt.`, 'success');
+    });
+    byId('manageTeamList').addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || !event.target.matches('[data-manage-player]')) return;
+      event.preventDefault(); event.target.closest('form')?.requestSubmit();
+    });
+    byId('manageTeamList').addEventListener('submit', event => {
+      const form = event.target.closest('[data-manage-roster]'); if (!form) return; event.preventDefault();
+      const teamIndex = Number(form.dataset.manageRoster), team = state.teams[teamIndex], input = form.querySelector('[data-manage-player]');
+      const player = input.value.trim(); if (!team || !player) return;
+      const roster = state.playersByTeam[team] || (state.playersByTeam[team] = []);
+      if (roster.some(name => name.toLowerCase() === player.toLowerCase())) { message('Dieser Spieler steht bereits im Kader.', 'error'); return; }
+      roster.push(player); saveState('team-manager-roster'); renderTeamManager();
+      byId('manageTeamList').querySelector(`[data-manage-roster="${teamIndex}"] [data-manage-player]`)?.focus({ preventScroll: true });
+      message(`${player} wurde bei ${team} eingetragen.`, 'success');
+    });
+    byId('manageTeamList').addEventListener('click', event => {
+      const playerButton = event.target.closest('[data-manage-remove-player]');
+      if (playerButton) {
+        const team = state.teams[Number(playerButton.dataset.manageTeam)], roster = state.playersByTeam[team] || [];
+        const player = roster[Number(playerButton.dataset.manageRemovePlayer)]; state.playersByTeam[team] = roster.filter(name => name !== player);
+        if (state.current.killerTeam === team && state.current.killerPlayer === player) state.current.killerPlayer = '';
+        if (state.current.survivorTeam === team) { state.current.survivorPlayers = state.current.survivorPlayers.filter(name => name !== player); delete state.current.hooksByPlayer[player]; syncHooksAfterRosterChange(); }
+        saveState('team-manager-roster'); renderTeamManager(); message(`${player} wurde aus dem Kader entfernt.`, 'success'); return;
+      }
+      const teamButton = event.target.closest('[data-manage-remove-team]'); if (!teamButton) return;
+      if (state.rounds.length) { message('Teams können nach der ersten Wertung nicht mehr entfernt werden.', 'error'); return; }
+      const teamIndex = Number(teamButton.dataset.manageRemoveTeam), team = state.teams[teamIndex];
+      state.teams.splice(teamIndex, 1); delete state.playersByTeam[team]; state.current.fixtureId = '';
+      if ([state.current.killerTeam, state.current.survivorTeam].includes(team)) { state.current.killerTeam = ''; state.current.survivorTeam = ''; state.current.killerPlayer = ''; state.current.survivorPlayers = []; state.current.hooksByPlayer = {}; Object.assign(state.current.score, emptyScore()); }
+      saveState('team-manager-remove'); renderTeamManager(); message(`${team} wurde aus dem Turnier entfernt.`, 'success');
+    });
+    byId('manageDrawTeams').addEventListener('click', () => {
+      if (state.teams.length < 2) { message('Für die Auslosung werden mindestens zwei Teams benötigt.', 'error'); return; }
+      if (state.rounds.length) { message('Nach der ersten Wertung kann nicht neu ausgelost werden.', 'error'); return; }
+      for (let i = state.teams.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [state.teams[i], state.teams[j]] = [state.teams[j], state.teams[i]]; }
+      state.current.fixtureId = ''; saveState('team-manager-draw'); renderTeamManager(); message('Teams wurden neu ausgelost und auf die Gruppen verteilt.', 'success');
+    });
+    byId('manageSaveAll').addEventListener('click', () => {
+      if (!state.teams.length) { message('Lege zuerst mindestens ein Team an.', 'error'); return; }
+      state.teams.forEach(team => { teamLibrary[team] = [...(state.playersByTeam[team] || [])]; }); saveTeamLibrary(); renderTeamManager();
+      message('Alle aktuellen Teams und Kader wurden als Vorlagen gespeichert.', 'success');
+    });
+    byId('manageLibraryList').addEventListener('click', event => {
+      const loadButton = event.target.closest('[data-manage-load-template]');
+      if (loadButton) {
+        const name = loadButton.dataset.manageLoadTemplate;
+        if (state.teams.some(team => team.toLowerCase() === name.toLowerCase())) { message(`${name} ist bereits im Turnier.`, 'error'); return; }
+        state.teams.push(name); state.playersByTeam[name] = [...(teamLibrary[name] || [])]; state.current.fixtureId = '';
+        saveState('team-manager-template'); renderTeamManager(); message(`${name} wurde inklusive Kader ins Turnier geladen.`, 'success'); return;
+      }
+      const deleteButton = event.target.closest('[data-manage-delete-template]'); if (!deleteButton) return;
+      const name = deleteButton.dataset.manageDeleteTemplate;
+      if (!confirm(`Vorlage „${name}“ wirklich löschen? Das aktuelle Turnier wird nicht verändert.`)) return;
+      delete teamLibrary[name]; saveTeamLibrary(); renderTeamManager(); message(`${name} wurde aus den Vorlagen gelöscht.`, 'success');
+    });
+    renderTeamManager(); listenForUpdates(renderTeamManager);
+  }
+
   function renderScoreboard() {
     const c = state.current, s = c.score, totals = moneyScore(s), rules = scoring();
     const maximum = maximumScores();
@@ -880,6 +973,7 @@
 
   const page = document.body.dataset.page;
   if (page === 'admin') initAdmin();
+  if (page === 'teams') initTeamManager();
   if (page === 'scoreboard') { renderScoreboard(); listenForUpdates(renderScoreboard); }
   if (page === 'standings') { renderStandings(); listenForUpdates(renderStandings); }
   if (page === 'bracket') { renderBracket(); listenForUpdates(renderBracket); }
