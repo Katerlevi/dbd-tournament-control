@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DBD Tournament Control</title>
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/discipline.css">
 </head>
 <body data-page="admin">
   <header class="site-header">
@@ -36,6 +37,7 @@
           <label>Turniermodus<select id="tournamentFormat"><option value="groups">Nur Gruppenphase</option><option value="groups-ko">Gruppenphase + K.-o.-Runde</option></select><small>Der Turnierbaum passt sich automatisch an.</small></label>
           <label class="ko-setting">Maximale Teams in der K.-o.-Runde<select id="knockoutSize"><option value="2">2 Teams · Finale</option><option value="4">4 Teams · Halbfinale</option><option value="8">8 Teams · Viertelfinale</option><option value="16">16 Teams · Achtelfinale</option></select><small>Die tatsächliche Größe richtet sich nach den Qualifikanten.</small></label>
           <label class="ko-setting">Platzierungsspiel<select id="placementMatch"><option value="0">Keines</option><option value="3">Spiel um Platz 3</option></select></label>
+          <label>Erlaubte gelbe Karten<input id="yellowCardLimit" type="number" min="0" max="20" value="2"><small>Die nächste gelbe Karte führt automatisch zur Disqualifikation.</small></label>
           <div class="settings-note"><b>Globale Punktevergabe</b><span>Diese Werte gelten für jede Runde. Änderungen berechnen auch vorhandene Wertungen neu.</span></div>
           <label class="settings-switch"><span><b>Mögliche Punkte live anzeigen</b><small>Zeigt in der OBS-Punktetafel die erreichten Punkte und das Maximum.</small></span><input id="showPotentialPoints" type="checkbox"><i></i></label>
         </div>
@@ -48,6 +50,7 @@
             <label>K.-o. bei Gesamtgleichstand<select id="knockoutTiebreaker"><option value="higher-seed">Besserer Gruppen-Setzplatz</option><option value="best-game">Höhere beste Einzelwertung</option></select></label>
             <label class="settings-switch compact"><span><b>Gruppen-Doppelspiele</b><small>Jede Paarung mit sofortigem Rollenwechsel.</small></span><input id="groupDoubleRound" type="checkbox"><i></i></label>
             <label class="settings-switch compact"><span><b>K.-o.-Doppelspiele</b><small>Weiterkommen nach beiden Rollen.</small></span><input id="knockoutDoubleRound" type="checkbox"><i></i></label>
+            <label class="settings-switch compact"><span><b>Gesamttabelle anzeigen</b><small>Zeigt alle Gruppen zusätzlich in einer gemeinsamen Live-Wertung.</small></span><input id="showOverallStandings" type="checkbox"><i></i></label>
           </div>
         </div>
         <section class="tournament-logic-guide">
@@ -107,6 +110,11 @@
           <label>Survivor-Team<select id="survivorTeam" disabled></select></label>
         </div>
         <input id="roundName" type="hidden">
+        <div class="no-show-control">
+          <div><p class="lineup-label">Teilnahme der Teams</p><small>Bei „nicht angetreten“ erhält das Gegnerteam automatisch seine volle mögliche Punktzahl.</small></div>
+          <label>Spielausgang<select id="forfeitRole"><option value="">Beide Teams treten an</option><option value="killer">Killer-Team nicht angetreten</option><option value="survivor">Survivor-Team nicht angetreten</option></select></label>
+          <strong id="forfeitPreview">Normale Punkteingabe</strong>
+        </div>
         <div class="lineup-panel">
           <div class="lineup-killer">
             <p class="lineup-label">Killer-Aufstellung</p>
