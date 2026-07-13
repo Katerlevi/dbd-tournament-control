@@ -2,6 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'dbd-tournament-control-v1';
+  const TEAM_LIBRARY_KEY = 'dbd-tournament-team-library-v1';
   const channel = 'BroadcastChannel' in window ? new BroadcastChannel('dbd-tournament-live') : null;
   const scoringDefaults = {
     killerFirstHookPoints: 2, killerFirstHookMax: 4,
@@ -19,7 +20,7 @@
   });
 
   const freshState = () => ({
-    teams: [], playersByTeam: {}, settings: { groupSize: 3, showPotentialPoints: false, scoring: { ...scoringDefaults } },
+    teams: [], playersByTeam: {}, settings: { groupSize: 3, tournamentFormat: 'groups', knockoutSize: 4, placementMatch: 0, showPotentialPoints: false, scoring: { ...scoringDefaults } },
     groupDates: {}, rounds: [],
     current: {
       fixtureId: '', roundName: 'Aktuelle Runde', killerTeam: '',
@@ -43,6 +44,9 @@
         ])),
         settings: {
           groupSize: Math.max(2, Math.min(12, Number(stored.settings?.groupSize) || 3)),
+          tournamentFormat: stored.settings?.tournamentFormat === 'groups-ko' ? 'groups-ko' : 'groups',
+          knockoutSize: [2, 4, 8, 16].includes(Number(stored.settings?.knockoutSize)) ? Number(stored.settings.knockoutSize) : 4,
+          placementMatch: Number(stored.settings?.placementMatch) === 3 ? 3 : 0,
           showPotentialPoints: Boolean(stored.settings?.showPotentialPoints),
           scoring: { ...scoringDefaults, ...(stored.settings?.scoring || {}) }
         },
@@ -58,6 +62,14 @@
   }
 
   let state = loadState();
+  function loadTeamLibrary() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(TEAM_LIBRARY_KEY));
+      return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+    } catch { return {}; }
+  }
+  let teamLibrary = loadTeamLibrary();
+  function saveTeamLibrary() { localStorage.setItem(TEAM_LIBRARY_KEY, JSON.stringify(teamLibrary)); }
   const byId = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
@@ -162,8 +174,8 @@
       for (let j = i + 1; j < teams.length; j++) pairings.push([i, j]);
     }
     const fixtures = [];
-    ['Hinrunde', 'Rückrunde'].forEach((legName, legIndex) => {
-      pairings.forEach(([a, b], pairIndex) => {
+    pairings.forEach(([a, b], pairIndex) => {
+      ['Spiel 1', 'Spiel 2 · Rollenwechsel'].forEach((legName, legIndex) => {
         const killer = legIndex === 0 ? teams[a] : teams[b];
         const survivor = legIndex === 0 ? teams[b] : teams[a];
         const leg = legIndex === 0 ? 'hin' : 'rueck';
@@ -178,8 +190,75 @@
     return fixtures;
   }
 
+  function groupFixtures() { return Object.keys(deriveGroups()).flatMap(group => buildSchedule(group)); }
+  function groupPhaseComplete() {
+    const fixtures = groupFixtures();
+    return fixtures.length > 0 && fixtures.every(fixture => completedRound(fixture.id));
+  }
+  function knockoutOutcome(seriesId) {
+    const results = state.rounds.filter(round => round.fixtureId?.startsWith(`${seriesId}-`));
+    if (results.length < 2) return null;
+    const totals = {};
+    results.forEach(result => {
+      const points = moneyScore(result.score);
+      totals[result.killerTeam] = (totals[result.killerTeam] || 0) + points.killer;
+      totals[result.survivorTeam] = (totals[result.survivorTeam] || 0) + points.survivor;
+    });
+    const ranked = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+    if (ranked.length < 2 || ranked[0][1] === ranked[1][1]) return null;
+    return { winner: ranked[0][0], loser: ranked[1][0], totals };
+  }
+  function knockoutSeeds(size) {
+    const groups = Object.keys(deriveGroups());
+    const rows = groups.map(group => calculateStandings(group));
+    const seeds = [];
+    for (let rank = 0; seeds.length < size && rows.some(list => list[rank]); rank++) {
+      rows.forEach(list => { if (list[rank] && seeds.length < size) seeds.push(list[rank].team); });
+    }
+    return seeds;
+  }
+  function buildKnockoutSeries() {
+    if (state.settings.tournamentFormat !== 'groups-ko') return [];
+    const size = Math.min(state.settings.knockoutSize, 2 ** Math.floor(Math.log2(Math.max(2, state.teams.length))));
+    const seeds = knockoutSeeds(size), rounds = Math.log2(size), series = [];
+    for (let round = 0; round < rounds; round++) {
+      const matchCount = size / (2 ** (round + 1));
+      const roundName = matchCount === 1 ? 'Finale' : matchCount === 2 ? 'Halbfinale' : matchCount === 4 ? 'Viertelfinale' : 'Achtelfinale';
+      for (let match = 0; match < matchCount; match++) {
+        const id = `ko-r${round}-m${match}`;
+        let teamA = '', teamB = '', teamALabel = '', teamBLabel = '';
+        if (round === 0) {
+          teamA = seeds[match] || ''; teamB = seeds[size - 1 - match] || '';
+          teamALabel = `Setzplatz ${match + 1}`; teamBLabel = `Setzplatz ${size - match}`;
+        } else {
+          const left = series.find(item => item.id === `ko-r${round - 1}-m${match * 2}`);
+          const right = series.find(item => item.id === `ko-r${round - 1}-m${match * 2 + 1}`);
+          teamA = knockoutOutcome(left.id)?.winner || ''; teamB = knockoutOutcome(right.id)?.winner || '';
+          teamALabel = `Sieger ${left.roundName} ${left.match + 1}`; teamBLabel = `Sieger ${right.roundName} ${right.match + 1}`;
+        }
+        const ready = groupPhaseComplete() && teamA && teamB;
+        const legs = ready ? [
+          { id: `${id}-hin`, seriesId: id, stage: 'ko', group: 'KO', leg: 'hin', legName: 'Spiel 1', matchNumber: match + 1, label: `${roundName} ${match + 1} · Spiel 1`, killerTeam: teamA, survivorTeam: teamB },
+          { id: `${id}-rueck`, seriesId: id, stage: 'ko', group: 'KO', leg: 'rueck', legName: 'Spiel 2 · Rollenwechsel', matchNumber: match + 1, label: `${roundName} ${match + 1} · Spiel 2`, killerTeam: teamB, survivorTeam: teamA }
+        ] : [];
+        series.push({ id, round, roundName, match, teamA, teamB, teamALabel, teamBLabel, legs });
+      }
+    }
+    if (state.settings.placementMatch === 3 && size >= 4) {
+      const semis = series.filter(item => item.roundName === 'Halbfinale');
+      const teamA = semis[0] ? knockoutOutcome(semis[0].id)?.loser || '' : '';
+      const teamB = semis[1] ? knockoutOutcome(semis[1].id)?.loser || '' : '';
+      const id = 'ko-place-3', ready = teamA && teamB;
+      const legs = ready ? [
+        { id: `${id}-hin`, seriesId: id, stage: 'placement', group: 'KO', leg: 'hin', legName: 'Spiel 1', matchNumber: 1, label: 'Spiel um Platz 3 · Spiel 1', killerTeam: teamA, survivorTeam: teamB },
+        { id: `${id}-rueck`, seriesId: id, stage: 'placement', group: 'KO', leg: 'rueck', legName: 'Spiel 2 · Rollenwechsel', matchNumber: 1, label: 'Spiel um Platz 3 · Spiel 2', killerTeam: teamB, survivorTeam: teamA }
+      ] : [];
+      series.push({ id, round: rounds, roundName: 'Platz 3', match: 0, teamA, teamB, teamALabel: 'Verlierer Halbfinale 1', teamBLabel: 'Verlierer Halbfinale 2', legs });
+    }
+    return series;
+  }
   function allFixtures() {
-    return Object.keys(deriveGroups()).flatMap(group => buildSchedule(group));
+    return [...groupFixtures(), ...buildKnockoutSeries().flatMap(series => series.legs)];
   }
   function completedRound(fixtureId) { return state.rounds.find(r => r.fixtureId === fixtureId); }
 
@@ -194,6 +273,10 @@
 
     function renderSettings() {
       byId('groupSize').value = state.settings.groupSize;
+      byId('tournamentFormat').value = state.settings.tournamentFormat;
+      byId('knockoutSize').value = String(state.settings.knockoutSize);
+      byId('placementMatch').value = String(state.settings.placementMatch);
+      document.querySelectorAll('.ko-setting').forEach(node => node.hidden = state.settings.tournamentFormat !== 'groups-ko');
       byId('showPotentialPoints').checked = state.settings.showPotentialPoints;
       document.querySelectorAll('[data-scoring]').forEach(input => {
         input.value = scoring()[input.dataset.scoring];
@@ -230,6 +313,17 @@
       const count = Object.keys(groups).length;
       byId('teamPanel').querySelector('.badge').textContent = `${state.teams.length} Teams · ${count} Gruppen`;
       renderTeamSelectors();
+    }
+
+    function renderSavedTeams() {
+      const names = Object.keys(teamLibrary).sort((a, b) => a.localeCompare(b, 'de'));
+      byId('savedTeamSelect').innerHTML = names.length
+        ? names.map(name => `<option value="${esc(name)}">${esc(name)} · ${(teamLibrary[name] || []).length} Spieler</option>`).join('')
+        : '<option value="">Keine Teamvorlagen gespeichert</option>';
+      byId('savedTeamSelect').disabled = !names.length;
+      byId('loadSavedTeam').disabled = !names.length;
+      byId('deleteSavedTeam').disabled = !names.length;
+      byId('savedTeamSummary').textContent = names.length ? `${names.length} Teamvorlage${names.length === 1 ? '' : 'n'} gespeichert` : 'Noch keine Teams dauerhaft gespeichert';
     }
 
     function renderTeamSelectors() {
@@ -368,6 +462,23 @@
       message(e.target.checked ? 'Mögliche Punkte sind jetzt in der Live-Anzeige sichtbar.' : 'Mögliche Punkte wurden in der Live-Anzeige ausgeblendet.', 'success');
     });
 
+    byId('tournamentFormat').addEventListener('change', e => {
+      state.settings.tournamentFormat = e.target.value === 'groups-ko' ? 'groups-ko' : 'groups';
+      state.current.fixtureId = ''; Object.assign(scoreInputs, emptyScore()); resetLineup();
+      saveState('tournament-format'); syncForm(); renderGroupAdmin();
+      message(state.settings.tournamentFormat === 'groups-ko' ? 'K.-o.-Runde wurde aktiviert und dem Turnierbaum hinzugefügt.' : 'Das Turnier besteht jetzt nur aus der Gruppenphase.', 'success');
+    });
+    byId('knockoutSize').addEventListener('change', e => {
+      state.settings.knockoutSize = [2, 4, 8, 16].includes(Number(e.target.value)) ? Number(e.target.value) : 4;
+      state.current.fixtureId = ''; saveState('knockout-size'); syncForm(); renderGroupAdmin();
+      message(`Die K.-o.-Runde ist für ${state.settings.knockoutSize} Teams geplant.`, 'success');
+    });
+    byId('placementMatch').addEventListener('change', e => {
+      state.settings.placementMatch = Number(e.target.value) === 3 ? 3 : 0;
+      saveState('placement-match'); renderGroupAdmin();
+      message(state.settings.placementMatch ? 'Das Spiel um Platz 3 wurde eingeplant.' : 'Das Platzierungsspiel wurde entfernt.', 'success');
+    });
+
     document.querySelectorAll('[data-scoring]').forEach(input => input.addEventListener('input', e => {
       const key = e.target.dataset.scoring;
       state.settings.scoring[key] = Math.max(0, Math.min(100, Number(e.target.value) || 0));
@@ -380,6 +491,40 @@
       if (state.teams.some(t => t.toLowerCase() === name.toLowerCase())) { message('Dieses Team existiert bereits.', 'error'); return; }
       state.teams.push(name); state.playersByTeam[name] = []; saveState('teams'); teamName.value = '';
       syncForm(); renderGroupAdmin(); renderStandingsHistory();
+    });
+
+    byId('saveTeamTemplates').addEventListener('click', () => {
+      if (!state.teams.length) { message('Lege zuerst mindestens ein Team an.', 'error'); return; }
+      state.teams.forEach(team => { teamLibrary[team] = [...(state.playersByTeam[team] || [])]; });
+      saveTeamLibrary(); renderSavedTeams();
+      message(`${state.teams.length} Team${state.teams.length === 1 ? '' : 's'} inklusive Kader dauerhaft gespeichert.`, 'success');
+    });
+
+    byId('loadSavedTeam').addEventListener('click', () => {
+      const name = byId('savedTeamSelect').value; if (!name || !teamLibrary[name]) return;
+      const existing = state.teams.find(team => team.toLowerCase() === name.toLowerCase());
+      if (existing) { message(`${name} ist bereits in diesem Turnier.`, 'error'); return; }
+      state.teams.push(name); state.playersByTeam[name] = [...teamLibrary[name]];
+      saveState('team-template-loaded'); syncForm(); renderGroupAdmin(); renderStandingsHistory();
+      message(`${name} wurde mit ${(teamLibrary[name] || []).length} Spielern ins Turnier geladen.`, 'success');
+    });
+
+    byId('deleteSavedTeam').addEventListener('click', () => {
+      const name = byId('savedTeamSelect').value; if (!name || !teamLibrary[name]) return;
+      if (!confirm(`Teamvorlage „${name}“ wirklich löschen? Das Team im aktuellen Turnier bleibt bestehen.`)) return;
+      delete teamLibrary[name]; saveTeamLibrary(); renderSavedTeams();
+      message(`Die Vorlage ${name} wurde gelöscht.`, 'success');
+    });
+
+    byId('resetTournament').addEventListener('click', () => {
+      if (!confirm('Aktuelles Turnier wirklich vollständig zurücksetzen? Teams, Termine und Wertungen werden entfernt. Gespeicherte Teamvorlagen bleiben erhalten.')) return;
+      state.teams = []; state.playersByTeam = {}; state.groupDates = {}; state.rounds = [];
+      state.current.fixtureId = ''; state.current.roundName = 'Aktuelle Runde';
+      state.current.killerTeam = ''; state.current.survivorTeam = '';
+      state.current.updatedAt = null; Object.assign(scoreInputs, emptyScore()); resetLineup();
+      saveState('tournament-reset'); syncForm(); renderStandingsHistory(); renderGroupAdmin();
+      byId('syncStatus').textContent = 'Live-Synchronisierung bereit';
+      message('Das Turnier wurde zurückgesetzt. Teamvorlagen und Punktekonfiguration sind erhalten geblieben.', 'success');
     });
 
     byId('drawTeams').addEventListener('click', () => {
@@ -507,7 +652,7 @@
 
     function renderGroupAdmin() {
       const groups = deriveGroups();
-      byId('bracketEditor').innerHTML = Object.keys(groups).length ? Object.keys(groups).map(group => {
+      const groupHtml = Object.keys(groups).length ? Object.keys(groups).map(group => {
         const teams = groups[group], fixtures = buildSchedule(group);
         return `<section class="group-admin-column"><h3><span>Gruppe ${group} <small>${teams.length} Teams</small></span><label>Gruppentermin<input type="date" data-group-date="${esc(group)}" value="${esc(state.groupDates[group] || '')}"></label></h3>
           <div class="group-slots">${teams.map(team => `<span>${esc(team)}</span>`).join('')}</div>
@@ -516,6 +661,9 @@
             return `<article class="admin-fixture ${result ? 'done' : ''}"><div><small>${esc(f.legName)} · Spiel ${f.matchNumber}</small><b>${esc(f.killerTeam)} <i>K</i> vs ${esc(f.survivorTeam)} <i>S</i></b></div>${result ? `<strong>${result.killerPoints}:${result.survivorPoints}</strong>` : `<button type="button" class="text-btn" data-use-fixture="${esc(f.id)}">Auswählen</button>`}</article>`;
           }).join('') : '<p class="empty-state">Ein weiteres Team erzeugt den Spielplan.</p>'}</div></section>`;
       }).join('') : '<p class="empty-state">Teams eingeben – Gruppen und Spielplan entstehen automatisch.</p>';
+      const koSeries = buildKnockoutSeries();
+      const koHtml = state.settings.tournamentFormat === 'groups-ko' ? `<section class="group-admin-column ko-admin"><h3><span>K.-o.-Runde <small>${state.settings.knockoutSize} Qualifikanten</small></span></h3><p class="muted">${groupPhaseComplete() ? 'Gruppenphase abgeschlossen. Freigeschaltete K.-o.-Spiele erscheinen oben in der Spielpaarung.' : 'Die K.-o.-Paarungen werden nach Abschluss aller Gruppenspiele automatisch freigeschaltet.'}</p><div class="admin-fixtures">${koSeries.map(series => `<article class="admin-fixture ${knockoutOutcome(series.id) ? 'done' : ''}"><div><small>${esc(series.roundName)} · Doppelspiel</small><b>${esc(series.teamA || series.teamALabel)} vs ${esc(series.teamB || series.teamBLabel)}</b></div><strong>${series.legs.filter(leg => completedRound(leg.id)).length}/2</strong></article>`).join('')}</div></section>` : '';
+      byId('bracketEditor').innerHTML = groupHtml + koHtml;
     }
     byId('bracketEditor').addEventListener('click', e => {
       const btn = e.target.closest('[data-use-fixture]'); if (btn) selectFixture(btn.dataset.useFixture, true);
@@ -526,7 +674,7 @@
       message(`Termin für Gruppe ${input.dataset.groupDate} wurde gespeichert.`, 'success');
     });
 
-    recalculateRounds(); syncForm(); renderStandingsHistory(); renderGroupAdmin();
+    recalculateRounds(); syncForm(); renderSavedTeams(); renderStandingsHistory(); renderGroupAdmin();
     if (state.current.updatedAt) byId('syncStatus').textContent = `Zuletzt live aktualisiert: ${formatTime(state.current.updatedAt)}`;
   }
 
@@ -541,19 +689,25 @@
     byId('liveKillerScore').textContent = totals.killer; byId('liveSurvivorScore').textContent = totals.survivor;
     byId('liveKillerPotential').hidden = !state.settings.showPotentialPoints;
     byId('liveSurvivorPotential').hidden = !state.settings.showPotentialPoints;
-    byId('liveKillerPotential').textContent = `${totals.killer} von ${maximum.killer} möglichen Punkten`;
-    byId('liveSurvivorPotential').textContent = `${totals.survivor} von ${maximum.survivor} möglichen Punkten`;
+    const potential = (earned, max) => {
+      const progress = max > 0 ? Math.max(0, Math.min(100, earned / max * 100)) : 0;
+      return `<div class="potential-copy"><span>Mögliche Ausbeute</span><strong>${earned}<i>/</i>${max}</strong></div><div class="potential-track"><i style="--progress:${progress}%"></i></div>`;
+    };
+    byId('liveKillerPotential').innerHTML = potential(totals.killer, maximum.killer);
+    byId('liveSurvivorPotential').innerHTML = potential(totals.survivor, maximum.survivor);
+    const stat = (mark, label, value, detail, active = true) => `<article class="broadcast-stat${active ? '' : ' inactive'}"><span class="stat-mark">${esc(mark)}</span><div><small>${esc(label)}</small><strong>${esc(value)}</strong><em>${esc(detail)}</em></div></article>`;
     byId('liveKillerBreakdown').innerHTML = [
-      `${s.killerFirstHooks} erste Hooks`, `${s.killerOtherHooks} weitere Hooks`,
-      s.killerMori ? `Mori +${rules.killerMoriPoints}` : '',
-      s.killerFourKill ? `Kill-Bonus +${rules.killerFourKillPoints}` : '',
-      s.killerPenalties ? `${s.killerPenalties} Strafe(n)` : ''
-    ].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
+      stat('I', 'Erste Hooks', s.killerFirstHooks, `${s.killerFirstHooks * rules.killerFirstHookPoints} Punkte`),
+      stat('II', 'Weitere Hooks', s.killerOtherHooks, `${s.killerOtherHooks * rules.killerOtherHookPoints} Punkte`),
+      stat('M', 'Mori', s.killerMori ? `+${rules.killerMoriPoints}` : '—', s.killerMori ? 'Gewertet' : 'Offen', s.killerMori),
+      stat('4K', 'Komplett-Kill', s.killerFourKill ? `+${rules.killerFourKillPoints}` : '—', s.killerFourKill ? 'Bonus aktiv' : 'Nicht aktiv', s.killerFourKill)
+    ].join('');
     byId('liveSurvivorBreakdown').innerHTML = [
-      `${s.survivorGens} Generatoren`, `${s.survivorEscapes} Escapes`,
-      rules.survivorEscapeMax > 0 && s.survivorEscapes >= rules.survivorEscapeMax ? `Alle entkommen +${rules.survivorAllEscapePoints}` : '',
-      s.survivorPenalties ? `${s.survivorPenalties} Strafe(n)` : ''
-    ].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
+      stat('G', 'Generatoren', s.survivorGens, `${s.survivorGens * rules.survivorGenPoints} Punkte`),
+      stat('↗', 'Escapes', s.survivorEscapes, `${s.survivorEscapes * rules.survivorEscapePoints} Punkte`),
+      stat('4E', 'Alle entkommen', s.survivorFourEscape ? `+${rules.survivorAllEscapePoints}` : '—', s.survivorFourEscape ? 'Bonus aktiv' : 'Nicht aktiv', s.survivorFourEscape),
+      stat('−', 'Strafen', s.survivorPenalties || '—', s.survivorPenalties ? `−${s.survivorPenalties * rules.penaltyPoints} Punkte` : 'Keine', s.survivorPenalties > 0)
+    ].join('');
     byId('liveTimestamp').textContent = c.updatedAt ? `Update ${formatTime(c.updatedAt)}` : 'Warte auf Wertung …';
   }
 
@@ -583,13 +737,22 @@
   function renderBracket() {
     const groups = deriveGroups();
     const fixtureCount = allFixtures().length;
-    byId('bracketSummary').textContent = `${state.teams.length} Teams · ${Object.keys(groups).length} Gruppen · ${fixtureCount} Spiele`;
-    byId('bracketView').innerHTML = Object.keys(groups).length ? Object.keys(groups).map(group => {
+    const koSeries = buildKnockoutSeries();
+    byId('bracketSummary').textContent = `${state.teams.length} Teams · ${Object.keys(groups).length} Gruppen · ${state.settings.tournamentFormat === 'groups-ko' ? `Gruppenphase + K.-o. (${state.settings.knockoutSize})` : `${fixtureCount} Gruppenspiele`}`;
+    const groupHtml = Object.keys(groups).length ? Object.keys(groups).map(group => {
       const fixtures = buildSchedule(group), teams = groups[group];
       return `<section class="schedule-group"><header><div><p>Gruppe</p><h2>${group}</h2></div><span>${esc(formatDate(state.groupDates[group]))}</span></header>
         <div class="schedule-team-strip">${teams.map(team => `<span>${esc(team)}</span>`).join('')}</div>
-        <div class="schedule-legs"><div><h3>Hinrunde</h3>${renderFixtureLeg(fixtures.filter(f => f.leg === 'hin'))}</div><div><h3>Rückrunde · Rollenwechsel</h3>${renderFixtureLeg(fixtures.filter(f => f.leg === 'rueck'))}</div></div></section>`;
+        <div class="schedule-pairings">${[...new Set(fixtures.map(f => f.matchNumber))].map(number => `<div class="fixture-pair"><h3>Paarung ${number} · direktes Doppelspiel</h3>${renderFixtureLeg(fixtures.filter(f => f.matchNumber === number))}</div>`).join('')}</div></section>`;
     }).join('') : '<div class="empty-state">Teams und Gruppen werden in der Steuerung automatisch angelegt.</div>';
+    const koHtml = state.settings.tournamentFormat === 'groups-ko' ? `<section class="knockout-stage"><header><div><p>Nach der Gruppenphase</p><h2>K.-o.-Runde</h2></div><span>${groupPhaseComplete() ? 'Freigeschaltet' : 'Qualifikation läuft'}</span></header><div class="knockout-rounds">${[...new Set(koSeries.map(series => series.roundName))].map(roundName => `<div class="knockout-round"><h3>${esc(roundName)}</h3>${koSeries.filter(series => series.roundName === roundName).map(series => renderKnockoutSeries(series)).join('')}</div>`).join('')}</div></section>` : '';
+    byId('bracketView').innerHTML = groupHtml + koHtml;
+  }
+
+  function renderKnockoutSeries(series) {
+    const outcome = knockoutOutcome(series.id);
+    const score = team => outcome?.totals?.[team];
+    return `<article class="ko-series ${outcome ? 'decided' : ''}"><div class="fixture-meta"><span>Match ${series.match + 1} · 2 Spiele</span><strong>${outcome ? 'Entschieden' : series.legs.length ? `${series.legs.filter(leg => completedRound(leg.id)).length}/2 gespielt` : 'Wartet'}</strong></div><div class="ko-team ${outcome?.winner === series.teamA ? 'winner' : ''}"><b>${esc(series.teamA || series.teamALabel)}</b><span>${score(series.teamA) ?? '—'}</span></div><div class="ko-team ${outcome?.winner === series.teamB ? 'winner' : ''}"><b>${esc(series.teamB || series.teamBLabel)}</b><span>${score(series.teamB) ?? '—'}</span></div><footer>Spiel 1: Team oben Killer · Spiel 2: Rollenwechsel</footer></article>`;
   }
 
   function renderFixtureLeg(fixtures) {

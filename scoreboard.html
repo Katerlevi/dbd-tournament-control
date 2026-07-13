@@ -6,12 +6,30 @@
     <div class="broadcast-label"><span class="live-dot"></span>Live · <span id="liveRoundName">Aktuelle Runde</span></div>
     <section class="versus-board">
       <article class="broadcast-team killer-side">
-        <p>Killer</p><h1 id="liveKillerName">—</h1><div class="live-player-name" id="liveKillerPlayer">Spieler offen</div><div class="giant-score" id="liveKillerScore">0</div><div class="potential-score" id="liveKillerPotential" hidden></div>
+        <header class="team-identity">
+          <p><span class="role-slash"></span>Killer</p>
+          <h1 id="liveKillerName">—</h1>
+          <div class="live-player-name" id="liveKillerPlayer">Spieler offen</div>
+        </header>
+        <div class="score-stage">
+          <div class="score-caption">Rundenpunkte</div>
+          <div class="giant-score" id="liveKillerScore">0</div>
+          <div class="potential-score" id="liveKillerPotential" hidden></div>
+        </div>
         <div class="breakdown" id="liveKillerBreakdown"></div>
       </article>
       <div class="versus-mark"><span>VS</span><i></i></div>
       <article class="broadcast-team survivor-side">
-        <p>Survivor</p><h1 id="liveSurvivorName">—</h1><div class="live-player-name" id="liveSurvivorPlayers">Aufstellung offen</div><div class="giant-score" id="liveSurvivorScore">0</div><div class="potential-score" id="liveSurvivorPotential" hidden></div>
+        <header class="team-identity">
+          <p>Survivor<span class="role-slash"></span></p>
+          <h1 id="liveSurvivorName">—</h1>
+          <div class="live-player-name" id="liveSurvivorPlayers">Aufstellung offen</div>
+        </header>
+        <div class="score-stage">
+          <div class="score-caption">Rundenpunkte</div>
+          <div class="giant-score" id="liveSurvivorScore">0</div>
+          <div class="potential-score" id="liveSurvivorPotential" hidden></div>
+        </div>
         <div class="breakdown" id="liveSurvivorBreakdown"></div>
       </article>
     </section>

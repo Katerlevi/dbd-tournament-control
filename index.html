@@ -31,6 +31,9 @@
         <div class="panel-heading"><div><p class="kicker">01</p><h2>Turnier & Punkte konfigurieren</h2></div><span class="badge">Global</span></div>
         <div class="tournament-settings">
           <label>Teams pro Gruppe<input id="groupSize" type="number" min="2" max="12" value="3"><small>Neue Gruppen werden automatisch angelegt.</small></label>
+          <label>Turniermodus<select id="tournamentFormat"><option value="groups">Nur Gruppenphase</option><option value="groups-ko">Gruppenphase + K.-o.-Runde</option></select><small>Der Turnierbaum passt sich automatisch an.</small></label>
+          <label class="ko-setting">Teams in der K.-o.-Runde<select id="knockoutSize"><option value="2">2 Teams · Finale</option><option value="4">4 Teams · Halbfinale</option><option value="8">8 Teams · Viertelfinale</option><option value="16">16 Teams · Achtelfinale</option></select></label>
+          <label class="ko-setting">Platzierungsspiel<select id="placementMatch"><option value="0">Keines</option><option value="3">Spiel um Platz 3</option></select></label>
           <div class="settings-note"><b>Globale Punktevergabe</b><span>Diese Werte gelten für jede Runde. Änderungen berechnen auch vorhandene Wertungen neu.</span></div>
           <label class="settings-switch"><span><b>Mögliche Punkte live anzeigen</b><small>Zeigt in der OBS-Punktetafel die erreichten Punkte und das Maximum.</small></span><input id="showPotentialPoints" type="checkbox"><i></i></label>
         </div>
@@ -57,6 +60,7 @@
           <div><span>Maximum Survivor</span><strong id="configSurvivorMaximum">28</strong><small>Punkte</small></div>
           <div class="grand-total"><span>Maximum Runde gesamt</span><strong id="configRoundMaximum">56</strong><small>Punkte</small></div>
         </div>
+        <div class="tournament-danger-zone"><div><b>Neues Turnier beginnen</b><small>Entfernt Teams, Termine und Wertungen des aktuellen Turniers. Gespeicherte Teamvorlagen und die Punktekonfiguration bleiben erhalten.</small></div><button class="btn danger" id="resetTournament" type="button">Turnier zurücksetzen</button></div>
       </section>
 
       <section class="panel" id="teamPanel">
@@ -65,6 +69,10 @@
           <label class="grow">Teamname<input id="teamName" maxlength="32" required placeholder="z. B. The Fog Walkers"></label>
           <button class="btn" type="submit">Team hinzufügen</button>
         </form>
+        <div class="team-library">
+          <div class="library-heading"><div><b>Teamvorlagen</b><small id="savedTeamSummary">Noch keine Teams dauerhaft gespeichert</small></div><button class="text-btn" id="saveTeamTemplates" type="button">Aktuelle Teams speichern</button></div>
+          <div class="library-actions"><select id="savedTeamSelect" aria-label="Gespeichertes Team auswählen"></select><button class="btn secondary mini" id="loadSavedTeam" type="button">Ins Turnier laden</button><button class="icon-btn" id="deleteSavedTeam" type="button">Vorlage löschen</button></div>
+        </div>
         <div class="team-tools"><button class="btn secondary" id="drawTeams" type="button">Teams zufällig auslosen</button><small>Optional: mischt die Teams und verteilt sie danach neu auf die Gruppen.</small></div>
         <div id="teamList" class="team-list"></div>
       </section>
