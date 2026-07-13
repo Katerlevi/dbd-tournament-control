@@ -192,6 +192,15 @@
       byId('survivorAllEscapeRule').textContent = `${s.survivorAllEscapePoints} Bonuspunkte · automatisch beim Maximum`;
       byId('killerPenaltyRule').textContent = `Regelverstöße (−${s.penaltyPoints} Punkte je Verstoß)`;
       byId('survivorPenaltyRule').textContent = `Regelverstöße (−${s.penaltyPoints} Punkte je Verstoß)`;
+      const killerMaximum = s.killerFirstHookMax * s.killerFirstHookPoints
+        + s.killerOtherHookMax * s.killerOtherHookPoints
+        + s.killerMoriPoints + s.killerFourKillPoints;
+      const survivorMaximum = s.survivorGenMax * s.survivorGenPoints
+        + s.survivorEscapeMax * s.survivorEscapePoints
+        + s.survivorAllEscapePoints;
+      byId('configKillerMaximum').textContent = killerMaximum;
+      byId('configSurvivorMaximum').textContent = survivorMaximum;
+      byId('configRoundMaximum').textContent = killerMaximum + survivorMaximum;
     }
 
     function renderTeams() {
