@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Live-Punktestand</title><link rel="stylesheet" href="assets/style.css"></head>
+<body data-page="scoreboard" class="broadcast-page">
+  <main class="scoreboard-scene">
+    <div class="broadcast-label"><span class="live-dot"></span>Live · <span id="liveRoundName">Aktuelle Runde</span></div>
+    <section class="versus-board">
+      <article class="broadcast-team killer-side">
+        <p>Killer</p><h1 id="liveKillerName">—</h1><div class="giant-score" id="liveKillerScore">0</div>
+        <div class="breakdown" id="liveKillerBreakdown"></div>
+      </article>
+      <div class="versus-mark"><span>VS</span><i></i></div>
+      <article class="broadcast-team survivor-side">
+        <p>Survivor</p><h1 id="liveSurvivorName">—</h1><div class="giant-score" id="liveSurvivorScore">0</div>
+        <div class="breakdown" id="liveSurvivorBreakdown"></div>
+      </article>
+    </section>
+    <footer class="broadcast-footer"><span class="tally">||||</span><span>TOURNAMENT NIGHT</span><span id="liveTimestamp">Warte auf Wertung …</span></footer>
+  </main>
+  <script src="assets/app.js"></script>
+</body></html>

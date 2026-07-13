@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBD Tournament Control</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="admin">
+  <header class="site-header">
+    <a class="brand" href="index.html"><span class="tally">||||</span><span>DBD Tournament Control</span></a>
+    <nav>
+      <a class="active" href="index.html">Steuerung</a>
+      <a href="scoreboard.html" target="_blank">Live-Punktestand</a>
+      <a href="standings.html" target="_blank">Live-Tabelle</a>
+      <a href="bracket.html" target="_blank">Turnierbaum</a>
+      <a href="rules.html" target="_blank">Punkteregeln</a>
+    </nav>
+  </header>
+
+  <main class="admin-shell">
+    <section class="hero compact-hero">
+      <p class="eyebrow">Broadcast Control</p>
+      <h1>Turnier live steuern</h1>
+      <p>Alle Änderungen erscheinen sofort in den geöffneten OBS-Ansichten.</p>
+      <div class="status-line"><span class="live-dot"></span><span id="syncStatus">Live-Synchronisierung bereit</span></div>
+    </section>
+
+    <div class="admin-grid">
+      <section class="panel" id="teamPanel">
+        <div class="panel-heading"><div><p class="kicker">01</p><h2>Teams</h2></div><span class="badge">Setup</span></div>
+        <form id="teamForm" class="inline-form">
+          <label class="grow">Teamname<input id="teamName" maxlength="32" required placeholder="z. B. The Fog Walkers"></label>
+          <button class="btn" type="submit">Team hinzufügen</button>
+        </form>
+        <div id="teamList" class="team-list"></div>
+      </section>
+
+      <section class="panel" id="matchPanel">
+        <div class="panel-heading"><div><p class="kicker">02</p><h2>Aktuelle Runde</h2></div><span class="badge red">On Air</span></div>
+        <div class="form-grid three">
+          <label>Rundenname<input id="roundName" maxlength="40" placeholder="Runde 1 · Match A"></label>
+          <label>Killer-Team<select id="killerTeam"></select></label>
+          <label>Survivor-Team<select id="survivorTeam"></select></label>
+        </div>
+        <div class="score-entry-grid">
+          <article class="score-entry killer-entry">
+            <div class="role-title"><span class="role-icon">☠</span><div><small>Killer</small><h3 id="killerEntryName">Nicht gewählt</h3></div><strong id="killerTotal">0</strong></div>
+            <div class="score-row"><div><b>Erster Hook</b><small>2 Punkte · max. 4</small></div><div class="stepper"><button type="button" data-step="killerFirstHooks" data-delta="-1">−</button><output id="killerFirstHooksValue">0</output><button type="button" data-step="killerFirstHooks" data-delta="1">+</button></div><span id="killerFirstHooksPoints">0 P</span></div>
+            <div class="score-row"><div><b>Weitere Hooks</b><small>1 Punkt · max. 8</small></div><div class="stepper"><button type="button" data-step="killerOtherHooks" data-delta="-1">−</button><output id="killerOtherHooksValue">0</output><button type="button" data-step="killerOtherHooks" data-delta="1">+</button></div><span id="killerOtherHooksPoints">0 P</span></div>
+            <label class="toggle-row"><span><b>Letzten Survivor mori</b><small>2 Punkte</small></span><input type="checkbox" id="killerMori"><i></i></label>
+            <label class="toggle-row"><span><b>4er Kill</b><small>10 Bonuspunkte</small></span><input type="checkbox" id="killerFourKill"><i></i></label>
+            <label class="penalty">Regelverstöße (−5 Punkte je Verstoß)<input id="killerPenalties" type="number" min="0" max="20" value="0"></label>
+          </article>
+
+          <article class="score-entry survivor-entry">
+            <div class="role-title"><span class="role-icon">♟</span><div><small>Survivor</small><h3 id="survivorEntryName">Nicht gewählt</h3></div><strong id="survivorTotal">0</strong></div>
+            <div class="score-row"><div><b>Generatoren</b><small>2 Punkte · max. 5</small></div><div class="stepper"><button type="button" data-step="survivorGens" data-delta="-1">−</button><output id="survivorGensValue">0</output><button type="button" data-step="survivorGens" data-delta="1">+</button></div><span id="survivorGensPoints">0 P</span></div>
+            <div class="score-row"><div><b>Escapes</b><small>2 Punkte · max. 4</small></div><div class="stepper"><button type="button" data-step="survivorEscapes" data-delta="-1">−</button><output id="survivorEscapesValue">0</output><button type="button" data-step="survivorEscapes" data-delta="1">+</button></div><span id="survivorEscapesPoints">0 P</span></div>
+            <label class="toggle-row auto-toggle"><span><b>4er Escape</b><small>10 Bonuspunkte · automatisch bei 4 Escapes</small></span><input type="checkbox" id="survivorFourEscape" disabled><i></i></label>
+            <label class="penalty">Regelverstöße (−5 Punkte je Verstoß)<input id="survivorPenalties" type="number" min="0" max="20" value="0"></label>
+          </article>
+        </div>
+        <div class="action-bar">
+          <button class="btn secondary" type="button" id="resetScore">Eingabe zurücksetzen</button>
+          <button class="btn" type="button" id="publishLive">Live aktualisieren</button>
+          <button class="btn danger" type="button" id="finishRound">Runde abschließen & werten</button>
+        </div>
+        <p class="form-message" id="scoreMessage" aria-live="polite"></p>
+      </section>
+
+      <section class="panel full" id="historyPanel">
+        <div class="panel-heading"><div><p class="kicker">03</p><h2>Gewertete Runden</h2></div><button class="text-btn" id="clearRounds" type="button">Alle Runden löschen</button></div>
+        <div class="table-wrap"><table><thead><tr><th>Runde</th><th>Killer</th><th>Punkte</th><th>Survivor</th><th>Punkte</th><th></th></tr></thead><tbody id="roundHistory"></tbody></table></div>
+      </section>
+
+      <section class="panel full" id="bracketPanel">
+        <div class="panel-heading"><div><p class="kicker">04</p><h2>Turnierbaum bearbeiten</h2></div><a class="text-btn" href="bracket.html" target="_blank">OBS-Ansicht öffnen ↗</a></div>
+        <p class="muted">Texte, Teams und Ergebnisse werden beim Tippen live in die schöne Turnierbaum-Ansicht übernommen.</p>
+        <div id="bracketEditor" class="bracket-editor"></div>
+      </section>
+    </div>
+  </main>
+  <script src="assets/app.js"></script>
+</body>
+</html>
