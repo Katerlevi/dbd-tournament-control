@@ -21,7 +21,7 @@
 
   const freshState = () => ({
     teams: [], playersByTeam: {}, playerCardsByTeam: {}, teamCards: {}, settings: { groupSize: 3, tournamentFormat: 'groups', knockoutSize: 4, placementMatch: 0, qualifiersPerGroup: 2, seedingMode: 'cross-group', groupTiebreaker: 'head-to-head', knockoutTiebreaker: 'higher-seed', groupDoubleRound: true, knockoutDoubleRound: true, showPotentialPoints: false, showOverallStandings: true, yellowCardLimit: 2, scoring: { ...scoringDefaults } },
-    groupDates: {}, rounds: [],
+    groupDates: {}, rounds: [], drafts: {},
     current: {
       fixtureId: '', roundName: 'Aktuelle Runde', killerTeam: '',
       survivorTeam: '', killerPlayer: '', survivorPlayers: [], hooksByPlayer: {}, forfeitRole: '',
@@ -66,10 +66,11 @@
           knockoutDoubleRound: stored.settings?.knockoutDoubleRound !== false,
           showPotentialPoints: Boolean(stored.settings?.showPotentialPoints),
           showOverallStandings: stored.settings?.showOverallStandings !== false,
-          yellowCardLimit: Math.max(0, Math.min(20, stored.settings?.yellowCardLimit == null ? 2 : Number(stored.settings.yellowCardLimit) || 0)),
+          yellowCardLimit: Math.max(1, Math.min(20, stored.settings?.yellowCardLimit == null ? 2 : Number(stored.settings.yellowCardLimit) || 2)),
           scoring: { ...scoringDefaults, ...(stored.settings?.scoring || {}) }
         },
         groupDates: stored.groupDates || {},
+        drafts: stored.drafts && typeof stored.drafts === 'object' && !Array.isArray(stored.drafts) ? stored.drafts : {},
         current: {
           ...freshState().current, ...(stored.current || {}),
           survivorPlayers: Array.isArray(stored.current?.survivorPlayers) ? stored.current.survivorPlayers : [],
@@ -164,7 +165,7 @@
 
   function isDisqualified(team) {
     const cards = teamDiscipline(team);
-    return cards.red || cards.yellow > state.settings.yellowCardLimit;
+    return cards.red || cards.yellow >= state.settings.yellowCardLimit;
   }
 
   function forfeitPoints(role) {
@@ -289,12 +290,25 @@
     }
     return seeds;
   }
+  function knockoutSeedLabels(size) {
+    const groups = Object.keys(deriveGroups());
+    const rows = groups.map(group => calculateStandings(group).filter(row => !row.disqualified));
+    const qualified = rows.flatMap((list, groupIndex) => list.slice(0, state.settings.qualifiersPerGroup).map((row, rank) => ({ ...row, group: groups[groupIndex], rank })));
+    if (state.settings.seedingMode === 'overall') {
+      return qualified.sort((a, b) => b.points - a.points || b.difference - a.difference || b.wins - a.wins || a.team.localeCompare(b.team, 'de')).slice(0, size).map((row, index) => `${index + 1}. Gesamtrangliste`);
+    }
+    const labels = [];
+    for (let rank = 0; labels.length < size && rows.some(list => list[rank] && rank < state.settings.qualifiersPerGroup); rank++) {
+      groups.forEach((group, groupIndex) => { if (rows[groupIndex][rank] && labels.length < size) labels.push(`${rank + 1}. Gruppe ${group}`); });
+    }
+    return labels;
+  }
   function buildKnockoutSeries() {
     if (state.settings.tournamentFormat !== 'groups-ko') return [];
     const qualifiedCount = Object.values(deriveGroups()).reduce((sum, teams) => sum + Math.min(teams.filter(team => !isDisqualified(team)).length, state.settings.qualifiersPerGroup), 0);
     const possibleSize = Math.max(2, Math.min(state.settings.knockoutSize, qualifiedCount));
     const size = 2 ** Math.floor(Math.log2(possibleSize));
-    const seeds = knockoutSeeds(size), rounds = Math.log2(size), series = [];
+    const seeds = knockoutSeeds(size), seedLabels = knockoutSeedLabels(size), rounds = Math.log2(size), series = [];
     for (let round = 0; round < rounds; round++) {
       const matchCount = size / (2 ** (round + 1));
       const roundName = matchCount === 1 ? 'Finale' : matchCount === 2 ? 'Halbfinale' : matchCount === 4 ? 'Viertelfinale' : 'Achtelfinale';
@@ -303,7 +317,7 @@
         let teamA = '', teamB = '', teamALabel = '', teamBLabel = '';
         if (round === 0) {
           teamA = seeds[match] || ''; teamB = seeds[size - 1 - match] || '';
-          teamALabel = `Setzplatz ${match + 1}`; teamBLabel = `Setzplatz ${size - match}`;
+          teamALabel = seedLabels[match] || `Setzplatz ${match + 1}`; teamBLabel = seedLabels[size - 1 - match] || `Setzplatz ${size - match}`;
         } else {
           const left = series.find(item => item.id === `ko-r${round - 1}-m${match * 2}`);
           const right = series.find(item => item.id === `ko-r${round - 1}-m${match * 2 + 1}`);
@@ -403,7 +417,8 @@
         const group = teamGroup(team);
         const players = state.playersByTeam[team] || [];
         const cards = teamDiscipline(team), disqualified = isDisqualified(team);
-        return `<div class="team-roster-card ${disqualified ? 'team-disqualified' : ''}"><div class="team-item group-team-item"><span>${esc(team)}</span><span class="team-card-summary"><i class="yellow-card"></i>${cards.yellow}/${state.settings.yellowCardLimit}<i class="red-card ${cards.red ? 'active' : ''}"></i>${disqualified ? '<b>DQ</b>' : ''}</span><span class="auto-group-badge">Gruppe ${esc(group)}</span><button class="icon-btn" type="button" data-remove-team="${i}">Löschen</button></div>
+        const cardSummary = cards.yellow > 0 || cards.red ? `<span class="team-card-summary">${cards.yellow > 0 ? `<i class="yellow-card"></i>${cards.yellow}/${state.settings.yellowCardLimit}` : ''}${cards.red ? '<i class="red-card active"></i>' : ''}${disqualified ? '<b>DQ</b>' : ''}</span>` : '';
+        return `<div class="team-roster-card ${disqualified ? 'team-disqualified' : ''}"><div class="team-item group-team-item"><span>${esc(team)}</span>${cardSummary}<span class="auto-group-badge">Gruppe ${esc(group)}</span><button class="icon-btn" type="button" data-remove-team="${i}">Löschen</button></div>
           <div class="roster-editor"><form data-roster-form="${i}"><input data-player-input maxlength="32" placeholder="Spielername"><button class="btn mini" type="submit">Spieler +</button></form>
           <div class="roster-chips">${players.length ? players.map((player, playerIndex) => `<span>${esc(player)}<button type="button" data-remove-player="${playerIndex}" data-team-index="${i}" aria-label="${esc(player)} entfernen">×</button></span>`).join('') : '<small>Noch keine Spieler im Kader</small>'}</div></div></div>`;
       }).join('') : '<div class="empty-state">Noch keine Teams angelegt.</div>';
@@ -443,6 +458,34 @@
       state.current.forfeitRole = '';
     }
 
+    function saveCurrentDraft() {
+      if (!state.current.fixtureId) return;
+      state.drafts[state.current.fixtureId] = {
+        killerTeam: state.current.killerTeam,
+        survivorTeam: state.current.survivorTeam,
+        killerPlayer: state.current.killerPlayer,
+        survivorPlayers: [...state.current.survivorPlayers],
+        hooksByPlayer: { ...state.current.hooksByPlayer },
+        forfeitRole: state.current.forfeitRole,
+        score: { ...scoreInputs }
+      };
+    }
+
+    function loadFixtureDraft(fixture) {
+      const storedDraft = state.drafts[fixture.id];
+      const draft = storedDraft?.killerTeam === fixture.killerTeam && storedDraft?.survivorTeam === fixture.survivorTeam ? storedDraft : null;
+      state.current.fixtureId = fixture.id;
+      state.current.roundName = fixture.label;
+      state.current.killerTeam = fixture.killerTeam;
+      state.current.survivorTeam = fixture.survivorTeam;
+      Object.assign(scoreInputs, emptyScore(), draft?.score || {});
+      state.current.killerPlayer = draft?.killerPlayer || '';
+      state.current.survivorPlayers = Array.isArray(draft?.survivorPlayers) ? [...draft.survivorPlayers] : [];
+      state.current.hooksByPlayer = { ...(draft?.hooksByPlayer || {}) };
+      state.current.forfeitRole = ['killer', 'survivor'].includes(draft?.forfeitRole) ? draft.forfeitRole : '';
+      return Boolean(draft);
+    }
+
     function renderLineup() {
       const killerRoster = state.playersByTeam[state.current.killerTeam] || [];
       const survivorRoster = state.playersByTeam[state.current.survivorTeam] || [];
@@ -474,13 +517,12 @@
       scoreInputs.killerOtherHooks = Math.min(lim.killerOtherHooks, counts.reduce((sum, count) => sum + Math.max(0, count - 1), 0));
     }
 
-    function selectFixture(fixtureId, reset = true) {
+    function selectFixture(fixtureId) {
       const fixture = allFixtures().find(f => f.id === fixtureId); if (!fixture) return;
-      state.current.fixtureId = fixture.id; state.current.roundName = fixture.label;
-      state.current.killerTeam = fixture.killerTeam; state.current.survivorTeam = fixture.survivorTeam;
-      if (reset) { Object.assign(scoreInputs, emptyScore()); resetLineup(); }
+      saveCurrentDraft();
+      const draftLoaded = loadFixtureDraft(fixture);
       saveState('fixture-selected'); syncForm(); renderGroupAdmin();
-      message(`${fixture.label} ist jetzt die aktuelle Runde.`, 'success');
+      message(draftLoaded ? `${fixture.label}: Gespeicherter Entwurf geladen.` : `${fixture.label} ist jetzt die aktuelle Runde.`, 'success');
     }
 
     function renderFixtureOptions() {
@@ -488,8 +530,7 @@
       if (!fixtures.some(f => f.id === state.current.fixtureId)) {
         const next = fixtures.find(f => !completedRound(f.id));
         if (next) {
-          state.current.fixtureId = next.id; state.current.roundName = next.label;
-          state.current.killerTeam = next.killerTeam; state.current.survivorTeam = next.survivorTeam;
+          loadFixtureDraft(next);
         } else {
           state.current.fixtureId = ''; state.current.killerTeam = ''; state.current.survivorTeam = '';
         }
@@ -534,8 +575,8 @@
       byId('survivorGensPoints').textContent = `${scoreInputs.survivorGens * s.survivorGenPoints} P`;
       byId('survivorEscapesPoints').textContent = `${scoreInputs.survivorEscapes * s.survivorEscapePoints} P`;
       byId('survivorFourEscape').checked = scoreInputs.survivorFourEscape;
-      byId('survivorAllEscapeRule').textContent = survivorSacrificed ? 'Nicht möglich · ein Survivor hat 3 Hooks' : `${s.survivorAllEscapePoints} Bonuspunkte · automatisch beim Maximum`;
-      byId('survivorFourEscape').closest('.toggle-row').classList.toggle('blocked-toggle', survivorSacrificed);
+      byId('survivorAllEscapeRule').textContent = survivorSacrificed ? 'Nicht mehr möglich, sobald mindestens ein Spieler gestorben ist.' : `${s.survivorAllEscapePoints} Bonuspunkte · automatisch beim Maximum`;
+      byId('survivorFourEscape').closest('.toggle-row').classList.toggle('survivor-death-block', survivorSacrificed);
       byId('killerFourKill').checked = scoreInputs.killerFourKill;
       byId('killerFourKill').disabled = scoreInputs.survivorEscapes > 0;
       byId('killerFourKill').closest('.toggle-row').classList.toggle('blocked-toggle', scoreInputs.survivorEscapes > 0);
@@ -582,9 +623,10 @@
     });
 
     byId('yellowCardLimit').addEventListener('input', e => {
-      state.settings.yellowCardLimit = Math.max(0, Math.min(20, Number(e.target.value) || 0));
+      state.settings.yellowCardLimit = Math.max(1, Math.min(20, Number(e.target.value) || 2));
+      e.target.value = state.settings.yellowCardLimit;
       saveState('yellow-card-limit'); renderTeams(); renderGroupAdmin();
-      message(`Pro Team sind ${state.settings.yellowCardLimit} gelbe Karte${state.settings.yellowCardLimit === 1 ? '' : 'n'} erlaubt.`, 'success');
+      message(`Die ${state.settings.yellowCardLimit}. gelbe Karte führt automatisch zur Disqualifikation.`, 'success');
     });
 
     byId('tournamentFormat').addEventListener('change', e => {
@@ -685,7 +727,7 @@
       state.teams = []; state.playersByTeam = {}; state.playerCardsByTeam = {}; state.teamCards = {}; state.groupDates = {}; state.rounds = [];
       state.current.fixtureId = ''; state.current.roundName = 'Aktuelle Runde';
       state.current.killerTeam = ''; state.current.survivorTeam = '';
-      state.current.updatedAt = null; Object.assign(scoreInputs, emptyScore()); resetLineup();
+      state.current.updatedAt = null; state.drafts = {}; Object.assign(scoreInputs, emptyScore()); resetLineup();
       saveState('tournament-reset'); syncForm(); renderStandingsHistory(); renderGroupAdmin();
       byId('syncStatus').textContent = 'Live-Synchronisierung bereit';
       message('Das Turnier wurde zurückgesetzt. Teamvorlagen und Punktekonfiguration sind erhalten geblieben.', 'success');
@@ -744,7 +786,7 @@
       saveState('teams'); syncForm(); renderGroupAdmin();
     });
 
-    byId('fixtureSelect').addEventListener('change', e => selectFixture(e.target.value, true));
+    byId('fixtureSelect').addEventListener('change', e => selectFixture(e.target.value));
     byId('forfeitRole').addEventListener('change', e => {
       state.current.forfeitRole = ['killer', 'survivor'].includes(e.target.value) ? e.target.value : '';
       renderScore(); publish(false);
@@ -808,6 +850,7 @@
         forfeitTeam: state.current.forfeitRole === 'killer' ? fixture.killerTeam : state.current.forfeitRole === 'survivor' ? fixture.survivorTeam : '',
         finishedAt: state.current.updatedAt
       });
+      delete state.drafts[fixture.id];
       saveState('round-finished'); renderStandingsHistory(); renderFixtureOptions(); renderGroupAdmin();
       message('Spiel gewertet – Spielplan und Gruppentabelle sind live aktualisiert.', 'success');
     });
@@ -841,11 +884,12 @@
       }).join('') : '<p class="empty-state">Teams eingeben – Gruppen und Spielplan entstehen automatisch.</p>';
       const koSeries = buildKnockoutSeries();
       const koGames = state.settings.knockoutDoubleRound ? 2 : 1;
-      const koHtml = state.settings.tournamentFormat === 'groups-ko' ? `<section class="group-admin-column ko-admin"><h3><span>K.-o.-Runde <small>Top ${state.settings.qualifiersPerGroup} je Gruppe</small></span></h3><p class="muted">${groupPhaseComplete() ? 'Gruppenphase abgeschlossen. Freigeschaltete K.-o.-Spiele erscheinen oben in der Spielpaarung.' : 'Die K.-o.-Paarungen werden nach Abschluss aller Gruppenspiele automatisch freigeschaltet.'}</p><div class="qualification-route"><b>${state.settings.seedingMode === 'cross-group' ? 'Gruppenübergreifend' : 'Gesamtrangliste'}</b><span>${state.settings.seedingMode === 'cross-group' ? `A1 gegen B${state.settings.qualifiersPerGroup} · B1 gegen A${state.settings.qualifiersPerGroup}` : 'Bester gegen niedrigsten Setzplatz'}</span></div><div class="admin-fixtures">${koSeries.map(series => `<article class="admin-fixture ${knockoutOutcome(series.id) ? 'done' : ''}"><div><small>${esc(series.roundName)} · ${koGames === 2 ? 'Doppelspiel' : 'Einzelspiel'}</small><b>${esc(series.teamA || series.teamALabel)} vs ${esc(series.teamB || series.teamBLabel)}</b></div><strong>${series.legs.filter(leg => completedRound(leg.id)).length}/${koGames}</strong></article>`).join('')}</div></section>` : '';
+      const koParticipant = (team, label) => team ? `${label} (${team})` : label;
+      const koHtml = state.settings.tournamentFormat === 'groups-ko' ? `<section class="group-admin-column ko-admin"><h3><span>K.-o.-Runde <small>Top ${state.settings.qualifiersPerGroup} je Gruppe</small></span></h3><p class="muted">${groupPhaseComplete() ? 'Gruppenphase abgeschlossen. Freigeschaltete K.-o.-Spiele erscheinen oben in der Spielpaarung.' : 'Die K.-o.-Paarungen werden nach Abschluss aller Gruppenspiele automatisch freigeschaltet.'}</p><div class="qualification-route"><b>${state.settings.seedingMode === 'cross-group' ? 'Gruppenübergreifend' : 'Gesamtrangliste'}</b><span>${state.settings.seedingMode === 'cross-group' ? `A1 gegen B${state.settings.qualifiersPerGroup} · B1 gegen A${state.settings.qualifiersPerGroup}` : 'Bester gegen niedrigsten Setzplatz'}</span></div><div class="admin-fixtures">${koSeries.map(series => `<article class="admin-fixture ${knockoutOutcome(series.id) ? 'done' : ''}"><div><small>${esc(series.roundName)} · ${koGames === 2 ? 'Doppelspiel' : 'Einzelspiel'}</small><b>${esc(koParticipant(series.teamA, series.teamALabel))} vs ${esc(koParticipant(series.teamB, series.teamBLabel))}</b></div><strong>${series.legs.filter(leg => completedRound(leg.id)).length}/${koGames}</strong></article>`).join('')}</div></section>` : '';
       byId('bracketEditor').innerHTML = groupHtml + koHtml;
     }
     byId('bracketEditor').addEventListener('click', e => {
-      const btn = e.target.closest('[data-use-fixture]'); if (btn) selectFixture(btn.dataset.useFixture, true);
+      const btn = e.target.closest('[data-use-fixture]'); if (btn) selectFixture(btn.dataset.useFixture);
     });
     byId('bracketEditor').addEventListener('change', e => {
       const input = e.target.closest('[data-group-date]'); if (!input) return;
@@ -876,7 +920,7 @@
         const cards = teamDiscipline(team), disqualified = isDisqualified(team);
         const directCards = state.teamCards[team] || { yellow: 0, red: false };
         return `<article class="manager-team-card ${disqualified ? 'team-disqualified' : ''}"><header><span>${String(teamIndex + 1).padStart(2, '0')}</span><div><small>Gruppe ${esc(teamGroup(team))}</small><h3>${esc(team)}</h3></div><button class="icon-btn" type="button" data-manage-remove-team="${teamIndex}">Team löschen</button></header>
-          <div class="discipline-control"><div><small>Teamkarten gesamt</small><b>${disqualified ? `Disqualifiziert · ${cards.yellow} Gelb` : `${cards.yellow}/${state.settings.yellowCardLimit} Gelb erlaubt`}</b></div><div class="card-counter" title="Direkte Teamkarte"><button type="button" data-team-card="${teamIndex}" data-card-action="yellow-minus" ${directCards.yellow <= 0 ? 'disabled' : ''}>−</button><span><i class="yellow-card"></i>${directCards.yellow}</span><button type="button" data-team-card="${teamIndex}" data-card-action="yellow-plus">+</button></div><button class="red-card-toggle ${directCards.red ? 'active' : ''}" type="button" data-team-card="${teamIndex}" data-card-action="red"><i class="red-card"></i>${directCards.red ? 'Team-Rot aktiv' : 'Teamkarte Rot'}</button></div>
+          <div class="discipline-control"><div><small>Teamkarten gesamt</small><b>${disqualified ? `Disqualifiziert · ${cards.yellow} Gelb` : `${cards.yellow}/${state.settings.yellowCardLimit} bis DQ`}</b></div><div class="card-counter" title="Direkte Teamkarte"><button type="button" data-team-card="${teamIndex}" data-card-action="yellow-minus" ${directCards.yellow <= 0 ? 'disabled' : ''}>−</button><span><i class="yellow-card"></i>${directCards.yellow}</span><button type="button" data-team-card="${teamIndex}" data-card-action="yellow-plus">+</button></div><button class="red-card-toggle ${directCards.red ? 'active' : ''}" type="button" data-team-card="${teamIndex}" data-card-action="red"><i class="red-card"></i>${directCards.red ? 'Team-Rot aktiv' : 'Teamkarte Rot'}</button></div>
           <form data-manage-roster="${teamIndex}"><label>Spieler zum Kader hinzufügen<input data-manage-player maxlength="32" placeholder="Spielername · Enter speichert"></label><button class="btn mini" type="submit">Spieler +</button></form><div class="manager-roster player-discipline-list">${players.length ? players.map((player, playerIndex) => {
             const playerCards = state.playerCardsByTeam?.[team]?.[player] || { yellow: 0, red: false };
             return `<div class="manager-player-discipline"><b>${esc(player)}</b><div class="player-card-actions"><button type="button" data-player-card-team="${teamIndex}" data-player-card-index="${playerIndex}" data-player-card-action="yellow-minus" ${playerCards.yellow <= 0 ? 'disabled' : ''}>−</button><span><i class="yellow-card"></i>${playerCards.yellow}</span><button type="button" data-player-card-team="${teamIndex}" data-player-card-index="${playerIndex}" data-player-card-action="yellow-plus">+</button><button class="player-red-card ${playerCards.red ? 'active' : ''}" type="button" data-player-card-team="${teamIndex}" data-player-card-index="${playerIndex}" data-player-card-action="red" title="Rote Karte"><i class="red-card ${playerCards.red ? 'active' : ''}"></i></button></div><button class="remove-player-card" type="button" data-manage-remove-player="${playerIndex}" data-manage-team="${teamIndex}" aria-label="${esc(player)} entfernen">×</button></div>`;
@@ -1066,7 +1110,8 @@
         const rank = r.disqualified ? 'DQ' : r.rounds === 0 ? 'NW' : String(samePointsIndex + 1).padStart(2, '0');
         const cards = teamDiscipline(r.team);
         const podiumClass = ['01', '02', '03'].includes(rank) ? `podium-rank-${Number(rank)}` : '';
-        return `<div class="standing-row ${rank === '01' ? 'top' : ''} ${podiumClass} ${qualified ? 'qualified' : ''} ${r.disqualified ? 'disqualified' : ''}"><span>${rank}</span><span class="standing-team"><i></i><span>${esc(r.team)}</span><span class="standing-cards"><b><i class="yellow-card"></i>${cards.yellow}</b>${cards.red ? '<b><i class="red-card active"></i></b>' : ''}${qualified ? '<em>KO</em>' : ''}</span></span><span>${r.rounds}/${r.maxGames}</span><span>${r.disqualified ? '—' : r.points}</span></div>`;
+        const standingBadges = cards.yellow > 0 || cards.red || qualified ? `<span class="standing-cards">${cards.yellow > 0 ? `<b><i class="yellow-card"></i>${cards.yellow}</b>` : ''}${cards.red ? '<b><i class="red-card active"></i></b>' : ''}${qualified ? '<em>KO</em>' : ''}</span>` : '';
+        return `<div class="standing-row ${rank === '01' ? 'top' : ''} ${podiumClass} ${qualified ? 'qualified' : ''} ${r.disqualified ? 'disqualified' : ''}"><span>${rank}</span><span class="standing-team"><i></i><span>${esc(r.team)}</span>${standingBadges}</span><span>${r.rounds}/${r.maxGames}</span><span>${r.disqualified ? '—' : r.points}</span></div>`;
       }).join('')}</div></div></section>`;
     const groupHtml = groupNames.map(group => renderSection(`Gruppe ${group}`, formatDate(state.groupDates[group]), rowsByGroup[group])).join('');
     const showOverall = state.settings.tournamentFormat === 'groups-ko' && state.settings.showOverallStandings;
@@ -1102,7 +1147,8 @@
     const outcome = knockoutOutcome(series.id);
     const score = team => outcome?.totals?.[team];
     const games = state.settings.knockoutDoubleRound ? 2 : 1;
-    return `<article class="ko-series ${outcome ? 'decided' : ''}"><div class="fixture-meta"><span>Match ${series.match + 1} · ${games} Spiel${games === 1 ? '' : 'e'}</span><strong>${outcome ? (outcome.tiebreak ? 'Tie-Break' : 'Entschieden') : series.legs.length ? `${series.legs.filter(leg => completedRound(leg.id)).length}/${games} gespielt` : 'Wartet'}</strong></div><div class="ko-team ${outcome?.winner === series.teamA ? 'winner' : ''}"><b>${esc(series.teamA || series.teamALabel)}</b><span>${score(series.teamA) ?? '—'}</span></div><div class="ko-team ${outcome?.winner === series.teamB ? 'winner' : ''}"><b>${esc(series.teamB || series.teamBLabel)}</b><span>${score(series.teamB) ?? '—'}</span></div><footer>${games === 2 ? 'Spiel 1: Team oben Killer · Spiel 2: Rollenwechsel' : 'Ein Spiel entscheidet über das Weiterkommen'}</footer></article>`;
+    const participant = (team, label) => team ? `${label} (${team})` : label;
+    return `<article class="ko-series ${outcome ? 'decided' : ''}"><div class="fixture-meta"><span>Match ${series.match + 1} · ${games} Spiel${games === 1 ? '' : 'e'}</span><strong>${outcome ? (outcome.tiebreak ? 'Tie-Break' : 'Entschieden') : series.legs.length ? `${series.legs.filter(leg => completedRound(leg.id)).length}/${games} gespielt` : 'Wartet'}</strong></div><div class="ko-team ${outcome?.winner === series.teamA ? 'winner' : ''}"><b>${esc(participant(series.teamA, series.teamALabel))}</b><span>${score(series.teamA) ?? '—'}</span></div><div class="ko-team ${outcome?.winner === series.teamB ? 'winner' : ''}"><b>${esc(participant(series.teamB, series.teamBLabel))}</b><span>${score(series.teamB) ?? '—'}</span></div><footer>${games === 2 ? 'Spiel 1: Team oben Killer · Spiel 2: Rollenwechsel' : 'Ein Spiel entscheidet über das Weiterkommen'}</footer></article>`;
   }
 
   function renderFixtureLeg(fixtures) {

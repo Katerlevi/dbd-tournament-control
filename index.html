@@ -37,7 +37,7 @@
           <label>Turniermodus<select id="tournamentFormat"><option value="groups">Nur Gruppenphase</option><option value="groups-ko">Gruppenphase + K.-o.-Runde</option></select><small>Der Turnierbaum passt sich automatisch an.</small></label>
           <label class="ko-setting">Maximale Teams in der K.-o.-Runde<select id="knockoutSize"><option value="2">2 Teams · Finale</option><option value="4">4 Teams · Halbfinale</option><option value="8">8 Teams · Viertelfinale</option><option value="16">16 Teams · Achtelfinale</option></select><small>Die tatsächliche Größe richtet sich nach den Qualifikanten.</small></label>
           <label class="ko-setting">Platzierungsspiel<select id="placementMatch"><option value="0">Keines</option><option value="3">Spiel um Platz 3</option></select></label>
-          <label>Erlaubte gelbe Karten<input id="yellowCardLimit" type="number" min="0" max="20" value="2"><small>Die nächste gelbe Karte führt automatisch zur Disqualifikation.</small></label>
+          <label>Gelbe Karten bis Disqualifikation<input id="yellowCardLimit" type="number" min="1" max="20" value="2"><small>Beim eingestellten Wert wird das Team automatisch disqualifiziert.</small></label>
           <div class="settings-note"><b>Globale Punktevergabe</b><span>Diese Werte gelten für jede Runde. Änderungen berechnen auch vorhandene Wertungen neu.</span></div>
           <label class="settings-switch"><span><b>Mögliche Punkte live anzeigen</b><small>Zeigt in der OBS-Punktetafel die erreichten Punkte und das Maximum.</small></span><input id="showPotentialPoints" type="checkbox"><i></i></label>
         </div>
