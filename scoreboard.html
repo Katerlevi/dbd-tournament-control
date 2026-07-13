@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Live-Punktestand</title><link rel="stylesheet" href="assets/style.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Live-Punktestand</title><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/discipline.css"></head>
 <body data-page="scoreboard" class="broadcast-page">
   <main class="scoreboard-scene">
     <div class="broadcast-label"><span class="live-dot"></span>Live · <span id="liveRoundName">Aktuelle Runde</span></div>
@@ -10,6 +10,7 @@
           <p><span class="role-slash"></span>Killer</p>
           <h1 id="liveKillerName">—</h1>
           <div class="live-player-name" id="liveKillerPlayer">Spieler offen</div>
+          <div class="live-team-cards" id="liveKillerCards" hidden></div>
         </header>
         <div class="score-stage">
           <div class="score-caption">Rundenpunkte</div>
@@ -24,6 +25,7 @@
           <p>Survivor<span class="role-slash"></span></p>
           <h1 id="liveSurvivorName">—</h1>
           <div class="live-player-name" id="liveSurvivorPlayers">Aufstellung offen</div>
+          <div class="live-team-cards" id="liveSurvivorCards" hidden></div>
         </header>
         <div class="score-stage">
           <div class="score-caption">Rundenpunkte</div>
