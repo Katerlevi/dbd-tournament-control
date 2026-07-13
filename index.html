@@ -13,7 +13,7 @@
       <a class="active" href="index.html">Steuerung</a>
       <a href="scoreboard.html" target="_blank">Live-Punktestand</a>
       <a href="standings.html" target="_blank">Live-Tabelle</a>
-      <a href="bracket.html" target="_blank">Gruppenphase</a>
+      <a href="bracket.html" target="_blank">Turnierbaum</a>
       <a href="rules.html" target="_blank">Punkteregeln</a>
     </nav>
   </header>
@@ -32,6 +32,7 @@
         <div class="tournament-settings">
           <label>Teams pro Gruppe<input id="groupSize" type="number" min="2" max="12" value="3"><small>Neue Gruppen werden automatisch angelegt.</small></label>
           <div class="settings-note"><b>Globale Punktevergabe</b><span>Diese Werte gelten für jede Runde. Änderungen berechnen auch vorhandene Wertungen neu.</span></div>
+          <label class="settings-switch"><span><b>Mögliche Punkte live anzeigen</b><small>Zeigt in der OBS-Punktetafel die erreichten Punkte und das Maximum.</small></span><input id="showPotentialPoints" type="checkbox"><i></i></label>
         </div>
         <div class="scoring-settings-grid">
           <fieldset><legend>Killer</legend>
@@ -64,6 +65,7 @@
           <label class="grow">Teamname<input id="teamName" maxlength="32" required placeholder="z. B. The Fog Walkers"></label>
           <button class="btn" type="submit">Team hinzufügen</button>
         </form>
+        <div class="team-tools"><button class="btn secondary" id="drawTeams" type="button">Teams zufällig auslosen</button><small>Optional: mischt die Teams und verteilt sie danach neu auf die Gruppen.</small></div>
         <div id="teamList" class="team-list"></div>
       </section>
 
@@ -75,9 +77,20 @@
           <label>Survivor-Team<select id="survivorTeam" disabled></select></label>
         </div>
         <input id="roundName" type="hidden">
+        <div class="lineup-panel">
+          <div class="lineup-killer">
+            <p class="lineup-label">Killer-Aufstellung</p>
+            <label>Antretender Killer-Spieler<select id="killerPlayerSelect"></select></label>
+          </div>
+          <div class="lineup-survivors">
+            <div><p class="lineup-label">Survivor-Aufstellung</p><small>Bis zu 4 Spieler als angetreten markieren</small></div>
+            <div id="survivorLineup" class="attendance-list"></div>
+          </div>
+        </div>
         <div class="score-entry-grid">
           <article class="score-entry killer-entry">
             <div class="role-title"><span class="role-icon">☠</span><div><small>Killer</small><h3 id="killerEntryName">Nicht gewählt</h3></div><strong id="killerTotal">0</strong></div>
+            <div class="hook-tracker-block"><div class="hook-tracker-title"><b>Hooks pro Survivor</b><small>Automatische Punkte aus der Aufstellung</small></div><div id="hookTracker" class="hook-tracker"></div></div>
             <div class="score-row"><div><b>Erster Hook</b><small id="killerFirstHooksRule">2 Punkte · max. 4</small></div><div class="stepper"><button type="button" data-step="killerFirstHooks" data-delta="-1">−</button><output id="killerFirstHooksValue">0</output><button type="button" data-step="killerFirstHooks" data-delta="1">+</button></div><span id="killerFirstHooksPoints">0 P</span></div>
             <div class="score-row"><div><b>Weitere Hooks</b><small id="killerOtherHooksRule">1 Punkt · max. 8</small></div><div class="stepper"><button type="button" data-step="killerOtherHooks" data-delta="-1">−</button><output id="killerOtherHooksValue">0</output><button type="button" data-step="killerOtherHooks" data-delta="1">+</button></div><span id="killerOtherHooksPoints">0 P</span></div>
             <label class="toggle-row"><span><b>Letzten Survivor mori</b><small id="killerMoriRule">2 Punkte</small></span><input type="checkbox" id="killerMori"><i></i></label>
@@ -107,7 +120,7 @@
       </section>
 
       <section class="panel full" id="bracketPanel">
-        <div class="panel-heading"><div><p class="kicker">05</p><h2>Gruppenphase & Spielplan</h2></div><a class="text-btn" href="bracket.html" target="_blank">OBS-Ansicht öffnen ↗</a></div>
+        <div class="panel-heading"><div><p class="kicker">05</p><h2>Turnierbaum & alle Spiele</h2></div><a class="text-btn" href="bracket.html" target="_blank">OBS-Ansicht öffnen ↗</a></div>
         <p class="muted">Die Teams werden automatisch verteilt. Jede Paarung wird als Hin- und Rückrunde gespielt – dabei wechseln Killer- und Survivor-Rolle automatisch.</p>
         <div id="bracketEditor" class="group-admin"></div>
       </section>

@@ -19,11 +19,12 @@
   });
 
   const freshState = () => ({
-    teams: [], settings: { groupSize: 3, scoring: { ...scoringDefaults } },
+    teams: [], playersByTeam: {}, settings: { groupSize: 3, showPotentialPoints: false, scoring: { ...scoringDefaults } },
     groupDates: {}, rounds: [],
     current: {
       fixtureId: '', roundName: 'Aktuelle Runde', killerTeam: '',
-      survivorTeam: '', score: emptyScore(), updatedAt: null
+      survivorTeam: '', killerPlayer: '', survivorPlayers: [], hooksByPlayer: {},
+      score: emptyScore(), updatedAt: null
     }
   });
 
@@ -37,13 +38,19 @@
       const teams = [...new Set([...legacyGrouped, ...originalTeams])].filter(Boolean);
       return {
         ...freshState(), ...stored, teams,
+        playersByTeam: Object.fromEntries(teams.map(team => [team,
+          Array.isArray(stored.playersByTeam?.[team]) ? stored.playersByTeam[team] : []
+        ])),
         settings: {
           groupSize: Math.max(2, Math.min(12, Number(stored.settings?.groupSize) || 3)),
+          showPotentialPoints: Boolean(stored.settings?.showPotentialPoints),
           scoring: { ...scoringDefaults, ...(stored.settings?.scoring || {}) }
         },
         groupDates: stored.groupDates || {},
         current: {
           ...freshState().current, ...(stored.current || {}),
+          survivorPlayers: Array.isArray(stored.current?.survivorPlayers) ? stored.current.survivorPlayers : [],
+          hooksByPlayer: stored.current?.hooksByPlayer || {},
           score: { ...emptyScore(), ...(stored.current?.score || {}) }
         }
       };
@@ -85,6 +92,18 @@
     };
   }
 
+  function maximumScores() {
+    const s = scoring();
+    return {
+      killer: s.killerFirstHookMax * s.killerFirstHookPoints
+        + s.killerOtherHookMax * s.killerOtherHookPoints
+        + s.killerMoriPoints + s.killerFourKillPoints,
+      survivor: s.survivorGenMax * s.survivorGenPoints
+        + s.survivorEscapeMax * s.survivorEscapePoints
+        + s.survivorAllEscapePoints
+    };
+  }
+
   function moneyScore(rawScore) {
     const score = { ...emptyScore(), ...(rawScore || {}) };
     const s = scoring();
@@ -95,7 +114,7 @@
     return {
       killer: firstHooks * s.killerFirstHookPoints + otherHooks * s.killerOtherHookPoints
         + (score.killerMori ? s.killerMoriPoints : 0)
-        + (score.killerFourKill ? s.killerFourKillPoints : 0)
+        + (score.killerFourKill && escapes === 0 ? s.killerFourKillPoints : 0)
         - score.killerPenalties * s.penaltyPoints,
       survivor: gens * s.survivorGenPoints + escapes * s.survivorEscapePoints
         + (s.survivorEscapeMax > 0 && score.survivorEscapes >= s.survivorEscapeMax ? s.survivorAllEscapePoints : 0)
@@ -175,6 +194,7 @@
 
     function renderSettings() {
       byId('groupSize').value = state.settings.groupSize;
+      byId('showPotentialPoints').checked = state.settings.showPotentialPoints;
       document.querySelectorAll('[data-scoring]').forEach(input => {
         input.value = scoring()[input.dataset.scoring];
       });
@@ -192,12 +212,7 @@
       byId('survivorAllEscapeRule').textContent = `${s.survivorAllEscapePoints} Bonuspunkte · automatisch beim Maximum`;
       byId('killerPenaltyRule').textContent = `Regelverstöße (−${s.penaltyPoints} Punkte je Verstoß)`;
       byId('survivorPenaltyRule').textContent = `Regelverstöße (−${s.penaltyPoints} Punkte je Verstoß)`;
-      const killerMaximum = s.killerFirstHookMax * s.killerFirstHookPoints
-        + s.killerOtherHookMax * s.killerOtherHookPoints
-        + s.killerMoriPoints + s.killerFourKillPoints;
-      const survivorMaximum = s.survivorGenMax * s.survivorGenPoints
-        + s.survivorEscapeMax * s.survivorEscapePoints
-        + s.survivorAllEscapePoints;
+      const { killer: killerMaximum, survivor: survivorMaximum } = maximumScores();
       byId('configKillerMaximum').textContent = killerMaximum;
       byId('configSurvivorMaximum').textContent = survivorMaximum;
       byId('configRoundMaximum').textContent = killerMaximum + survivorMaximum;
@@ -207,7 +222,10 @@
       const groups = deriveGroups();
       byId('teamList').innerHTML = state.teams.length ? state.teams.map((team, i) => {
         const group = teamGroup(team);
-        return `<div class="team-item group-team-item"><span>${esc(team)}</span><span class="auto-group-badge">Gruppe ${esc(group)}</span><button class="icon-btn" type="button" data-remove-team="${i}">Löschen</button></div>`;
+        const players = state.playersByTeam[team] || [];
+        return `<div class="team-roster-card"><div class="team-item group-team-item"><span>${esc(team)}</span><span class="auto-group-badge">Gruppe ${esc(group)}</span><button class="icon-btn" type="button" data-remove-team="${i}">Löschen</button></div>
+          <div class="roster-editor"><form data-roster-form="${i}"><input data-player-input maxlength="32" placeholder="Spielername"><button class="btn mini" type="submit">Spieler +</button></form>
+          <div class="roster-chips">${players.length ? players.map((player, playerIndex) => `<span>${esc(player)}<button type="button" data-remove-player="${playerIndex}" data-team-index="${i}" aria-label="${esc(player)} entfernen">×</button></span>`).join('') : '<small>Noch keine Spieler im Kader</small>'}</div></div></div>`;
       }).join('') : '<div class="empty-state">Noch keine Teams angelegt.</div>';
       const count = Object.keys(groups).length;
       byId('teamPanel').querySelector('.badge').textContent = `${state.teams.length} Teams · ${count} Gruppen`;
@@ -227,11 +245,48 @@
       byId('survivorEntryName').textContent = state.current.survivorTeam || 'Nicht gewählt';
     }
 
+    function resetLineup() {
+      state.current.killerPlayer = '';
+      state.current.survivorPlayers = [];
+      state.current.hooksByPlayer = {};
+    }
+
+    function renderLineup() {
+      const killerRoster = state.playersByTeam[state.current.killerTeam] || [];
+      const survivorRoster = state.playersByTeam[state.current.survivorTeam] || [];
+      if (!killerRoster.includes(state.current.killerPlayer)) state.current.killerPlayer = '';
+      state.current.survivorPlayers = state.current.survivorPlayers.filter(player => survivorRoster.includes(player)).slice(0, 4);
+      const killerSelect = byId('killerPlayerSelect');
+      killerSelect.innerHTML = '<option value="">Killer-Spieler wählen …</option>' + killerRoster.map(player => `<option value="${esc(player)}">${esc(player)}</option>`).join('');
+      killerSelect.value = state.current.killerPlayer;
+      killerSelect.disabled = !killerRoster.length;
+      byId('survivorLineup').innerHTML = survivorRoster.length ? survivorRoster.map(player => {
+        const active = state.current.survivorPlayers.includes(player);
+        return `<label class="attendance-player ${active ? 'active' : ''}"><input type="checkbox" data-survivor-player="${esc(player)}" ${active ? 'checked' : ''}><span>${esc(player)}</span><small>${active ? 'tritt an' : 'Reserve'}</small></label>`;
+      }).join('') : '<p class="lineup-empty">Noch keine Spielernamen im Survivor-Team.</p>';
+      renderHookTracker();
+    }
+
+    function renderHookTracker() {
+      const players = state.current.survivorPlayers;
+      byId('hookTracker').innerHTML = players.length ? players.map(player => {
+        const hooks = Math.max(0, Math.min(3, Number(state.current.hooksByPlayer[player]) || 0));
+        return `<div class="player-hook-row"><div><b>${esc(player)}</b><small>${hooks === 0 ? 'noch nicht gehangen' : hooks === 1 ? '1. Hook vergeben' : `${hooks}. Hook vergeben`}</small></div><div class="stepper"><button type="button" data-player-hook="${esc(player)}" data-delta="-1" ${hooks <= 0 ? 'disabled' : ''}>−</button><output>${hooks}</output><button type="button" data-player-hook="${esc(player)}" data-delta="1" ${hooks >= 3 ? 'disabled' : ''}>+</button></div></div>`;
+      }).join('') : '<p class="lineup-empty">Survivor als angetreten markieren, um Hooks pro Person zu zählen.</p>';
+    }
+
+    function recalculateHooksFromPlayers() {
+      const lim = scoreLimits();
+      const counts = state.current.survivorPlayers.map(player => Math.max(0, Math.min(3, Number(state.current.hooksByPlayer[player]) || 0)));
+      scoreInputs.killerFirstHooks = Math.min(lim.killerFirstHooks, counts.filter(count => count >= 1).length);
+      scoreInputs.killerOtherHooks = Math.min(lim.killerOtherHooks, counts.reduce((sum, count) => sum + Math.max(0, count - 1), 0));
+    }
+
     function selectFixture(fixtureId, reset = true) {
       const fixture = allFixtures().find(f => f.id === fixtureId); if (!fixture) return;
       state.current.fixtureId = fixture.id; state.current.roundName = fixture.label;
       state.current.killerTeam = fixture.killerTeam; state.current.survivorTeam = fixture.survivorTeam;
-      if (reset) Object.assign(scoreInputs, emptyScore());
+      if (reset) { Object.assign(scoreInputs, emptyScore()); resetLineup(); }
       saveState('fixture-selected'); syncForm(); renderGroupAdmin();
       message(`${fixture.label} ist jetzt die aktuelle Runde.`, 'success');
     }
@@ -268,11 +323,12 @@
       byId('killerFourKill').checked = scoreInputs.killerFourKill;
       byId('killerPenalties').value = scoreInputs.killerPenalties;
       byId('survivorPenalties').value = scoreInputs.survivorPenalties;
-      renderScore();
+      renderLineup(); renderScore();
     }
 
     function renderScore() {
       const s = scoring(), lim = scoreLimits();
+      if (scoreInputs.survivorEscapes > 0) scoreInputs.killerFourKill = false;
       scoreInputs.survivorFourEscape = s.survivorEscapeMax > 0 && scoreInputs.survivorEscapes >= s.survivorEscapeMax;
       const totals = moneyScore(scoreInputs);
       byId('killerTotal').textContent = totals.killer; byId('survivorTotal').textContent = totals.survivor;
@@ -281,6 +337,9 @@
       byId('survivorGensPoints').textContent = `${scoreInputs.survivorGens * s.survivorGenPoints} P`;
       byId('survivorEscapesPoints').textContent = `${scoreInputs.survivorEscapes * s.survivorEscapePoints} P`;
       byId('survivorFourEscape').checked = scoreInputs.survivorFourEscape;
+      byId('killerFourKill').checked = scoreInputs.killerFourKill;
+      byId('killerFourKill').disabled = scoreInputs.survivorEscapes > 0;
+      byId('killerFourKill').closest('.toggle-row').classList.toggle('blocked-toggle', scoreInputs.survivorEscapes > 0);
       document.querySelectorAll('[data-step]').forEach(btn => {
         const key = btn.dataset.step, delta = Number(btn.dataset.delta);
         btn.disabled = delta < 0 ? scoreInputs[key] <= 0 : scoreInputs[key] >= lim[key];
@@ -303,6 +362,12 @@
       saveState('group-size'); syncForm(); renderGroupAdmin();
     });
 
+    byId('showPotentialPoints').addEventListener('change', e => {
+      state.settings.showPotentialPoints = e.target.checked;
+      saveState('potential-points'); publish(false);
+      message(e.target.checked ? 'Mögliche Punkte sind jetzt in der Live-Anzeige sichtbar.' : 'Mögliche Punkte wurden in der Live-Anzeige ausgeblendet.', 'success');
+    });
+
     document.querySelectorAll('[data-scoring]').forEach(input => input.addEventListener('input', e => {
       const key = e.target.dataset.scoring;
       state.settings.scoring[key] = Math.max(0, Math.min(100, Number(e.target.value) || 0));
@@ -313,18 +378,85 @@
     teamForm.addEventListener('submit', e => {
       e.preventDefault(); const name = teamName.value.trim(); if (!name) return;
       if (state.teams.some(t => t.toLowerCase() === name.toLowerCase())) { message('Dieses Team existiert bereits.', 'error'); return; }
-      state.teams.push(name); saveState('teams'); teamName.value = '';
+      state.teams.push(name); state.playersByTeam[name] = []; saveState('teams'); teamName.value = '';
       syncForm(); renderGroupAdmin(); renderStandingsHistory();
     });
 
+    byId('drawTeams').addEventListener('click', () => {
+      if (state.teams.length < 2) { message('Für eine Auslosung werden mindestens zwei Teams benötigt.', 'error'); return; }
+      if (state.rounds.length) { message('Nach bereits gewerteten Spielen ist keine neue Auslosung möglich. Lösche zuerst die Wertungen.', 'error'); return; }
+      for (let i = state.teams.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.teams[i], state.teams[j]] = [state.teams[j], state.teams[i]];
+      }
+      state.current.fixtureId = ''; Object.assign(scoreInputs, emptyScore()); resetLineup();
+      saveState('team-draw'); syncForm(); renderGroupAdmin(); renderStandingsHistory();
+      message('Die Teams wurden zufällig ausgelost und neu auf die Gruppen verteilt.', 'success');
+    });
+
+    byId('teamList').addEventListener('submit', e => {
+      const form = e.target.closest('[data-roster-form]'); if (!form) return;
+      e.preventDefault();
+      const team = state.teams[Number(form.dataset.rosterForm)];
+      const input = form.querySelector('[data-player-input]');
+      const player = input.value.trim(); if (!player || !team) return;
+      const roster = state.playersByTeam[team] || (state.playersByTeam[team] = []);
+      if (roster.some(name => name.toLowerCase() === player.toLowerCase())) { message('Dieser Spieler ist bereits im Teamkader.', 'error'); return; }
+      roster.push(player); saveState('roster'); renderTeams(); renderLineup();
+      message(`${player} wurde dem Kader von ${team} hinzugefügt.`, 'success');
+    });
+
     byId('teamList').addEventListener('click', e => {
+      const playerBtn = e.target.closest('[data-remove-player]');
+      if (playerBtn) {
+        const team = state.teams[Number(playerBtn.dataset.teamIndex)];
+        const roster = state.playersByTeam[team] || [];
+        const player = roster[Number(playerBtn.dataset.removePlayer)];
+        state.playersByTeam[team] = roster.filter(name => name !== player);
+        if (state.current.killerPlayer === player && state.current.killerTeam === team) state.current.killerPlayer = '';
+        if (state.current.survivorTeam === team) {
+          state.current.survivorPlayers = state.current.survivorPlayers.filter(name => name !== player);
+          delete state.current.hooksByPlayer[player]; recalculateHooksFromPlayers();
+        }
+        saveState('roster'); renderTeams(); renderLineup(); renderScore();
+        return;
+      }
       const btn = e.target.closest('[data-remove-team]'); if (!btn) return;
       if (state.rounds.length) { message('Teams können nach Wertungen erst entfernt werden, wenn die Runden gelöscht wurden.', 'error'); return; }
-      state.teams.splice(Number(btn.dataset.removeTeam), 1); state.current.fixtureId = '';
+      const team = state.teams[Number(btn.dataset.removeTeam)];
+      state.teams.splice(Number(btn.dataset.removeTeam), 1); delete state.playersByTeam[team]; state.current.fixtureId = ''; resetLineup();
       saveState('teams'); syncForm(); renderGroupAdmin();
     });
 
     byId('fixtureSelect').addEventListener('change', e => selectFixture(e.target.value, true));
+    byId('killerPlayerSelect').addEventListener('change', e => {
+      state.current.killerPlayer = e.target.value; saveState('lineup'); publish(false);
+    });
+    byId('survivorLineup').addEventListener('change', e => {
+      const checkbox = e.target.closest('[data-survivor-player]'); if (!checkbox) return;
+      const player = checkbox.dataset.survivorPlayer;
+      if (checkbox.checked) {
+        if (state.current.survivorPlayers.length >= 4) {
+          checkbox.checked = false; message('Es können maximal 4 Survivor als angetreten markiert werden.', 'error'); return;
+        }
+        if (!state.current.survivorPlayers.includes(player)) state.current.survivorPlayers.push(player);
+        state.current.hooksByPlayer[player] = Number(state.current.hooksByPlayer[player]) || 0;
+      } else {
+        state.current.survivorPlayers = state.current.survivorPlayers.filter(name => name !== player);
+        delete state.current.hooksByPlayer[player];
+      }
+      recalculateHooksFromPlayers(); saveState('lineup'); renderLineup(); renderScore(); publish(false);
+    });
+    byId('hookTracker').addEventListener('click', e => {
+      const btn = e.target.closest('[data-player-hook]'); if (!btn) return;
+      const player = btn.dataset.playerHook;
+      const currentHooks = Number(state.current.hooksByPlayer[player]) || 0;
+      state.current.hooksByPlayer[player] = Math.max(0, Math.min(3, currentHooks + Number(btn.dataset.delta)));
+      recalculateHooksFromPlayers();
+      byId('killerFirstHooksValue').textContent = scoreInputs.killerFirstHooks;
+      byId('killerOtherHooksValue').textContent = scoreInputs.killerOtherHooks;
+      saveState('player-hooks'); renderHookTracker(); renderScore(); publish(false);
+    });
     document.querySelectorAll('[data-step]').forEach(btn => btn.addEventListener('click', () => {
       const key = btn.dataset.step, lim = scoreLimits();
       scoreInputs[key] = Math.max(0, Math.min(lim[key], scoreInputs[key] + Number(btn.dataset.delta)));
@@ -338,7 +470,7 @@
     }));
     byId('publishLive').addEventListener('click', () => publish(true));
     byId('resetScore').addEventListener('click', () => {
-      Object.assign(scoreInputs, emptyScore()); syncForm(); publish(false); message('Punkteeingabe wurde zurückgesetzt.', 'success');
+      Object.assign(scoreInputs, emptyScore()); state.current.hooksByPlayer = {}; syncForm(); publish(false); message('Punkteeingabe wurde zurückgesetzt.', 'success');
     });
     byId('finishRound').addEventListener('click', () => {
       const fixture = allFixtures().find(f => f.id === state.current.fixtureId);
@@ -349,7 +481,9 @@
         id: `round-${Date.now()}`, fixtureId: fixture.id, group: fixture.group,
         leg: fixture.leg, roundName: fixture.label, killerTeam: fixture.killerTeam,
         survivorTeam: fixture.survivorTeam, killerPoints: totals.killer,
-        survivorPoints: totals.survivor, score: { ...scoreInputs }, finishedAt: state.current.updatedAt
+        survivorPoints: totals.survivor, killerPlayer: state.current.killerPlayer,
+        survivorPlayers: [...state.current.survivorPlayers], hooksByPlayer: { ...state.current.hooksByPlayer },
+        score: { ...scoreInputs }, finishedAt: state.current.updatedAt
       });
       saveState('round-finished'); renderStandingsHistory(); renderFixtureOptions(); renderGroupAdmin();
       message('Spiel gewertet – Spielplan und Gruppentabelle sind live aktualisiert.', 'success');
@@ -367,7 +501,7 @@
     function renderStandingsHistory() {
       recalculateRounds();
       byId('roundHistory').innerHTML = state.rounds.length ? [...state.rounds].reverse().map(r =>
-        `<tr><td>${esc(r.roundName)}</td><td>${esc(r.killerTeam)}</td><td class="points">${r.killerPoints}</td><td>${esc(r.survivorTeam)}</td><td class="points">${r.survivorPoints}</td><td><button type="button" class="icon-btn" data-remove-round="${esc(r.id)}">Löschen</button></td></tr>`
+        `<tr><td>${esc(r.roundName)}</td><td>${esc(r.killerTeam)}${r.killerPlayer ? `<small class="table-lineup">${esc(r.killerPlayer)}</small>` : ''}</td><td class="points">${r.killerPoints}</td><td>${esc(r.survivorTeam)}${r.survivorPlayers?.length ? `<small class="table-lineup">${esc(r.survivorPlayers.join(', '))}</small>` : ''}</td><td class="points">${r.survivorPoints}</td><td><button type="button" class="icon-btn" data-remove-round="${esc(r.id)}">Löschen</button></td></tr>`
       ).join('') : '<tr><td colspan="6" class="empty-state">Noch kein Spiel abgeschlossen.</td></tr>';
     }
 
@@ -398,10 +532,17 @@
 
   function renderScoreboard() {
     const c = state.current, s = c.score, totals = moneyScore(s), rules = scoring();
+    const maximum = maximumScores();
     byId('liveRoundName').textContent = c.roundName || 'Aktuelle Runde';
     byId('liveKillerName').textContent = c.killerTeam || 'Killer-Team';
     byId('liveSurvivorName').textContent = c.survivorTeam || 'Survivor-Team';
+    byId('liveKillerPlayer').textContent = c.killerPlayer || 'Spieler offen';
+    byId('liveSurvivorPlayers').textContent = c.survivorPlayers?.length ? c.survivorPlayers.join(' · ') : 'Aufstellung offen';
     byId('liveKillerScore').textContent = totals.killer; byId('liveSurvivorScore').textContent = totals.survivor;
+    byId('liveKillerPotential').hidden = !state.settings.showPotentialPoints;
+    byId('liveSurvivorPotential').hidden = !state.settings.showPotentialPoints;
+    byId('liveKillerPotential').textContent = `${totals.killer} von ${maximum.killer} möglichen Punkten`;
+    byId('liveSurvivorPotential').textContent = `${totals.survivor} von ${maximum.survivor} möglichen Punkten`;
     byId('liveKillerBreakdown').innerHTML = [
       `${s.killerFirstHooks} erste Hooks`, `${s.killerOtherHooks} weitere Hooks`,
       s.killerMori ? `Mori +${rules.killerMoriPoints}` : '',
@@ -441,6 +582,8 @@
 
   function renderBracket() {
     const groups = deriveGroups();
+    const fixtureCount = allFixtures().length;
+    byId('bracketSummary').textContent = `${state.teams.length} Teams · ${Object.keys(groups).length} Gruppen · ${fixtureCount} Spiele`;
     byId('bracketView').innerHTML = Object.keys(groups).length ? Object.keys(groups).map(group => {
       const fixtures = buildSchedule(group), teams = groups[group];
       return `<section class="schedule-group"><header><div><p>Gruppe</p><h2>${group}</h2></div><span>${esc(formatDate(state.groupDates[group]))}</span></header>

@@ -9,6 +9,13 @@ Statische Turnier-Webapp für GitHub Pages und OBS. Enthalten sind:
 - frei wählbare Gruppengröße und eigener Termin pro Gruppe
 - automatischer Hin- und Rückrunden-Spielplan mit Rollenwechsel
 - global konfigurierbare Punkte, Maximalwerte, Boni und Strafen
+- Teamkader mit frei eintragbaren Spielernamen
+- Rundenaufstellung mit Killer-Spieler und bis zu vier Survivor-Spielern
+- personenbezogener Hook-Zähler mit automatischer Punkteberechnung
+- optionale Zufallsauslosung mit neuer automatischer Gruppenverteilung
+- dynamischer Turnierbaum mit allen Hin- und Rückspielen
+- automatische Sperre des Komplett-Kill-Bonus ab dem ersten Escape
+- optionaler Live-Hinweis „erreicht von maximal möglich“
 - streamtaugliche Punkteregel-Ansicht
 
 ## Lokal starten
@@ -32,7 +39,7 @@ OBS-Seiten:
 
 - `scoreboard.html` – aktueller Live-Punktestand
 - `standings.html` – Live-Tabelle
-- `bracket.html` – Live-Spielplan der Gruppenphase
+- `bracket.html` – dynamischer Turnierbaum mit allen Spielen
 - `rules.html` – Punkteregeln
 
 ## Wichtiger Hinweis zur Live-Synchronisierung
