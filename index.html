@@ -13,7 +13,7 @@
       <a class="active" href="index.html">Steuerung</a>
       <a href="scoreboard.html" target="_blank">Live-Punktestand</a>
       <a href="standings.html" target="_blank">Live-Tabelle</a>
-      <a href="bracket.html" target="_blank">Turnierbaum</a>
+      <a href="bracket.html" target="_blank">Gruppenphase</a>
       <a href="rules.html" target="_blank">Punkteregeln</a>
     </nav>
   </header>
@@ -39,10 +39,11 @@
       <section class="panel" id="matchPanel">
         <div class="panel-heading"><div><p class="kicker">02</p><h2>Aktuelle Runde</h2></div><span class="badge red">On Air</span></div>
         <div class="form-grid three">
-          <label>Rundenname<input id="roundName" maxlength="40" placeholder="Runde 1 · Match A"></label>
-          <label>Killer-Team<select id="killerTeam"></select></label>
-          <label>Survivor-Team<select id="survivorTeam"></select></label>
+          <label>Spielpaarung<select id="fixtureSelect"></select></label>
+          <label>Killer-Team<select id="killerTeam" disabled></select></label>
+          <label>Survivor-Team<select id="survivorTeam" disabled></select></label>
         </div>
+        <input id="roundName" type="hidden">
         <div class="score-entry-grid">
           <article class="score-entry killer-entry">
             <div class="role-title"><span class="role-icon">☠</span><div><small>Killer</small><h3 id="killerEntryName">Nicht gewählt</h3></div><strong id="killerTotal">0</strong></div>
@@ -75,9 +76,9 @@
       </section>
 
       <section class="panel full" id="bracketPanel">
-        <div class="panel-heading"><div><p class="kicker">04</p><h2>Turnierbaum bearbeiten</h2></div><a class="text-btn" href="bracket.html" target="_blank">OBS-Ansicht öffnen ↗</a></div>
-        <p class="muted">Texte, Teams und Ergebnisse werden beim Tippen live in die schöne Turnierbaum-Ansicht übernommen.</p>
-        <div id="bracketEditor" class="bracket-editor"></div>
+        <div class="panel-heading"><div><p class="kicker">04</p><h2>Gruppenphase & Spielplan</h2></div><a class="text-btn" href="bracket.html" target="_blank">OBS-Ansicht öffnen ↗</a></div>
+        <p class="muted">Jede Gruppe besteht aus drei Teams. Jede Paarung wird als Hin- und Rückrunde gespielt – dabei wechseln Killer- und Survivor-Rolle automatisch.</p>
+        <div id="bracketEditor" class="group-admin"></div>
       </section>
     </div>
   </main>
