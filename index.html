@@ -27,8 +27,34 @@
     </section>
 
     <div class="admin-grid">
+      <section class="panel full" id="settingsPanel">
+        <div class="panel-heading"><div><p class="kicker">01</p><h2>Turnier & Punkte konfigurieren</h2></div><span class="badge">Global</span></div>
+        <div class="tournament-settings">
+          <label>Teams pro Gruppe<input id="groupSize" type="number" min="2" max="12" value="3"><small>Neue Gruppen werden automatisch angelegt.</small></label>
+          <div class="settings-note"><b>Globale Punktevergabe</b><span>Diese Werte gelten für jede Runde. Änderungen berechnen auch vorhandene Wertungen neu.</span></div>
+        </div>
+        <div class="scoring-settings-grid">
+          <fieldset><legend>Killer</legend>
+            <label>Punkte je erstem Hook<input data-scoring="killerFirstHookPoints" type="number" min="0" max="50"></label>
+            <label>Max. erste Hooks<input data-scoring="killerFirstHookMax" type="number" min="0" max="20"></label>
+            <label>Punkte je weiterem Hook<input data-scoring="killerOtherHookPoints" type="number" min="0" max="50"></label>
+            <label>Max. weitere Hooks<input data-scoring="killerOtherHookMax" type="number" min="0" max="30"></label>
+            <label>Mori-Bonus<input data-scoring="killerMoriPoints" type="number" min="0" max="100"></label>
+            <label>4er-Kill-Bonus<input data-scoring="killerFourKillPoints" type="number" min="0" max="100"></label>
+          </fieldset>
+          <fieldset><legend>Survivor</legend>
+            <label>Punkte je Generator<input data-scoring="survivorGenPoints" type="number" min="0" max="50"></label>
+            <label>Max. Generatoren<input data-scoring="survivorGenMax" type="number" min="0" max="20"></label>
+            <label>Punkte je Escape<input data-scoring="survivorEscapePoints" type="number" min="0" max="50"></label>
+            <label>Max. Escapes<input data-scoring="survivorEscapeMax" type="number" min="0" max="20"></label>
+            <label>Alle-Entkommen-Bonus<input data-scoring="survivorAllEscapePoints" type="number" min="0" max="100"></label>
+            <label>Strafpunkte je Verstoß<input data-scoring="penaltyPoints" type="number" min="0" max="100"></label>
+          </fieldset>
+        </div>
+      </section>
+
       <section class="panel" id="teamPanel">
-        <div class="panel-heading"><div><p class="kicker">01</p><h2>Teams</h2></div><span class="badge">Setup</span></div>
+        <div class="panel-heading"><div><p class="kicker">02</p><h2>Teams</h2></div><span class="badge">Automatisch</span></div>
         <form id="teamForm" class="inline-form">
           <label class="grow">Teamname<input id="teamName" maxlength="32" required placeholder="z. B. The Fog Walkers"></label>
           <button class="btn" type="submit">Team hinzufügen</button>
@@ -37,7 +63,7 @@
       </section>
 
       <section class="panel" id="matchPanel">
-        <div class="panel-heading"><div><p class="kicker">02</p><h2>Aktuelle Runde</h2></div><span class="badge red">On Air</span></div>
+        <div class="panel-heading"><div><p class="kicker">03</p><h2>Aktuelle Runde</h2></div><span class="badge red">On Air</span></div>
         <div class="form-grid three">
           <label>Spielpaarung<select id="fixtureSelect"></select></label>
           <label>Killer-Team<select id="killerTeam" disabled></select></label>
@@ -47,19 +73,19 @@
         <div class="score-entry-grid">
           <article class="score-entry killer-entry">
             <div class="role-title"><span class="role-icon">☠</span><div><small>Killer</small><h3 id="killerEntryName">Nicht gewählt</h3></div><strong id="killerTotal">0</strong></div>
-            <div class="score-row"><div><b>Erster Hook</b><small>2 Punkte · max. 4</small></div><div class="stepper"><button type="button" data-step="killerFirstHooks" data-delta="-1">−</button><output id="killerFirstHooksValue">0</output><button type="button" data-step="killerFirstHooks" data-delta="1">+</button></div><span id="killerFirstHooksPoints">0 P</span></div>
-            <div class="score-row"><div><b>Weitere Hooks</b><small>1 Punkt · max. 8</small></div><div class="stepper"><button type="button" data-step="killerOtherHooks" data-delta="-1">−</button><output id="killerOtherHooksValue">0</output><button type="button" data-step="killerOtherHooks" data-delta="1">+</button></div><span id="killerOtherHooksPoints">0 P</span></div>
-            <label class="toggle-row"><span><b>Letzten Survivor mori</b><small>2 Punkte</small></span><input type="checkbox" id="killerMori"><i></i></label>
-            <label class="toggle-row"><span><b>4er Kill</b><small>10 Bonuspunkte</small></span><input type="checkbox" id="killerFourKill"><i></i></label>
-            <label class="penalty">Regelverstöße (−5 Punkte je Verstoß)<input id="killerPenalties" type="number" min="0" max="20" value="0"></label>
+            <div class="score-row"><div><b>Erster Hook</b><small id="killerFirstHooksRule">2 Punkte · max. 4</small></div><div class="stepper"><button type="button" data-step="killerFirstHooks" data-delta="-1">−</button><output id="killerFirstHooksValue">0</output><button type="button" data-step="killerFirstHooks" data-delta="1">+</button></div><span id="killerFirstHooksPoints">0 P</span></div>
+            <div class="score-row"><div><b>Weitere Hooks</b><small id="killerOtherHooksRule">1 Punkt · max. 8</small></div><div class="stepper"><button type="button" data-step="killerOtherHooks" data-delta="-1">−</button><output id="killerOtherHooksValue">0</output><button type="button" data-step="killerOtherHooks" data-delta="1">+</button></div><span id="killerOtherHooksPoints">0 P</span></div>
+            <label class="toggle-row"><span><b>Letzten Survivor mori</b><small id="killerMoriRule">2 Punkte</small></span><input type="checkbox" id="killerMori"><i></i></label>
+            <label class="toggle-row"><span><b>Komplett-Kill</b><small id="killerFourKillRule">10 Bonuspunkte</small></span><input type="checkbox" id="killerFourKill"><i></i></label>
+            <label class="penalty"><span id="killerPenaltyRule">Regelverstöße (−5 Punkte je Verstoß)</span><input id="killerPenalties" type="number" min="0" max="20" value="0"></label>
           </article>
 
           <article class="score-entry survivor-entry">
             <div class="role-title"><span class="role-icon">♟</span><div><small>Survivor</small><h3 id="survivorEntryName">Nicht gewählt</h3></div><strong id="survivorTotal">0</strong></div>
-            <div class="score-row"><div><b>Generatoren</b><small>2 Punkte · max. 5</small></div><div class="stepper"><button type="button" data-step="survivorGens" data-delta="-1">−</button><output id="survivorGensValue">0</output><button type="button" data-step="survivorGens" data-delta="1">+</button></div><span id="survivorGensPoints">0 P</span></div>
-            <div class="score-row"><div><b>Escapes</b><small>2 Punkte · max. 4</small></div><div class="stepper"><button type="button" data-step="survivorEscapes" data-delta="-1">−</button><output id="survivorEscapesValue">0</output><button type="button" data-step="survivorEscapes" data-delta="1">+</button></div><span id="survivorEscapesPoints">0 P</span></div>
-            <label class="toggle-row auto-toggle"><span><b>4er Escape</b><small>10 Bonuspunkte · automatisch bei 4 Escapes</small></span><input type="checkbox" id="survivorFourEscape" disabled><i></i></label>
-            <label class="penalty">Regelverstöße (−5 Punkte je Verstoß)<input id="survivorPenalties" type="number" min="0" max="20" value="0"></label>
+            <div class="score-row"><div><b>Generatoren</b><small id="survivorGensRule">2 Punkte · max. 5</small></div><div class="stepper"><button type="button" data-step="survivorGens" data-delta="-1">−</button><output id="survivorGensValue">0</output><button type="button" data-step="survivorGens" data-delta="1">+</button></div><span id="survivorGensPoints">0 P</span></div>
+            <div class="score-row"><div><b>Escapes</b><small id="survivorEscapesRule">2 Punkte · max. 4</small></div><div class="stepper"><button type="button" data-step="survivorEscapes" data-delta="-1">−</button><output id="survivorEscapesValue">0</output><button type="button" data-step="survivorEscapes" data-delta="1">+</button></div><span id="survivorEscapesPoints">0 P</span></div>
+            <label class="toggle-row auto-toggle"><span><b>Alle entkommen</b><small id="survivorAllEscapeRule">10 Bonuspunkte · automatisch beim Maximum</small></span><input type="checkbox" id="survivorFourEscape" disabled><i></i></label>
+            <label class="penalty"><span id="survivorPenaltyRule">Regelverstöße (−5 Punkte je Verstoß)</span><input id="survivorPenalties" type="number" min="0" max="20" value="0"></label>
           </article>
         </div>
         <div class="action-bar">
@@ -71,13 +97,13 @@
       </section>
 
       <section class="panel full" id="historyPanel">
-        <div class="panel-heading"><div><p class="kicker">03</p><h2>Gewertete Runden</h2></div><button class="text-btn" id="clearRounds" type="button">Alle Runden löschen</button></div>
+        <div class="panel-heading"><div><p class="kicker">04</p><h2>Gewertete Runden</h2></div><button class="text-btn" id="clearRounds" type="button">Alle Runden löschen</button></div>
         <div class="table-wrap"><table><thead><tr><th>Runde</th><th>Killer</th><th>Punkte</th><th>Survivor</th><th>Punkte</th><th></th></tr></thead><tbody id="roundHistory"></tbody></table></div>
       </section>
 
       <section class="panel full" id="bracketPanel">
-        <div class="panel-heading"><div><p class="kicker">04</p><h2>Gruppenphase & Spielplan</h2></div><a class="text-btn" href="bracket.html" target="_blank">OBS-Ansicht öffnen ↗</a></div>
-        <p class="muted">Jede Gruppe besteht aus drei Teams. Jede Paarung wird als Hin- und Rückrunde gespielt – dabei wechseln Killer- und Survivor-Rolle automatisch.</p>
+        <div class="panel-heading"><div><p class="kicker">05</p><h2>Gruppenphase & Spielplan</h2></div><a class="text-btn" href="bracket.html" target="_blank">OBS-Ansicht öffnen ↗</a></div>
+        <p class="muted">Die Teams werden automatisch verteilt. Jede Paarung wird als Hin- und Rückrunde gespielt – dabei wechseln Killer- und Survivor-Rolle automatisch.</p>
         <div id="bracketEditor" class="group-admin"></div>
       </section>
     </div>

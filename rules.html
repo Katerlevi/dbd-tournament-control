@@ -5,9 +5,10 @@
   <main class="rules-scene">
     <header class="broadcast-heading"><div><p class="eyebrow">Scoring System</p><h1>Punkteregeln</h1></div><span class="tally large">||||</span></header>
     <div class="rules-grid">
-      <section class="rule-card killer-card"><h2>☠ Killer</h2><div><span>Jeder 1. Hook pro Survivor</span><b>2 P</b><small>max. 8</small></div><div><span>Jeder weitere Hook</span><b>1 P</b><small>max. 8</small></div><div><span>Letzten Survivor mori</span><b>2 P</b><small></small></div><div><span>4er Kill</span><b>10 P</b><small>Bonus</small></div><footer>Maximum <strong>28</strong></footer></section>
-      <section class="rule-card survivor-card"><h2>♟ Survivor</h2><div><span>Jeder fertige Generator</span><b>2 P</b><small>max. 10</small></div><div><span>Jeder Escape</span><b>2 P</b><small>max. 8</small></div><div><span>4er Escape</span><b>10 P</b><small>Bonus</small></div><footer>Maximum <strong>28</strong></footer></section>
+      <section class="rule-card killer-card"><h2>☠ Killer</h2><div><span>Jeder 1. Hook pro Survivor</span><b id="ruleFirstHook">2 P</b><small id="ruleFirstHookMax">max. 8</small></div><div><span>Jeder weitere Hook</span><b id="ruleOtherHook">1 P</b><small id="ruleOtherHookMax">max. 8</small></div><div><span>Letzten Survivor mori</span><b id="ruleMori">2 P</b><small></small></div><div><span>Komplett-Kill</span><b id="ruleFourKill">10 P</b><small>Bonus</small></div><footer>Maximum <strong id="ruleKillerTotal">28</strong></footer></section>
+      <section class="rule-card survivor-card"><h2>♟ Survivor</h2><div><span>Jeder fertige Generator</span><b id="ruleGen">2 P</b><small id="ruleGenMax">max. 10</small></div><div><span>Jeder Escape</span><b id="ruleEscape">2 P</b><small id="ruleEscapeMax">max. 8</small></div><div><span>Alle entkommen</span><b id="ruleAllEscape">10 P</b><small>Bonus</small></div><footer>Maximum <strong id="ruleSurvivorTotal">28</strong></footer></section>
     </div>
-    <div class="general-rule">⚖ <span>Regelverstöße führen generell zu</span> <strong>−5 Punkten</strong></div>
+    <div class="general-rule">⚖ <span>Regelverstöße führen generell zu</span> <strong id="rulePenalty">−5 Punkten</strong></div>
   </main>
+  <script src="assets/app.js"></script>
 </body></html>

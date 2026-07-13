@@ -5,8 +5,10 @@ Statische Turnier-Webapp für GitHub Pages und OBS. Enthalten sind:
 - Admin-Steuerung mit begrenzter Punkteingabe
 - Live-Punktestand für OBS
 - automatisch sortierte Live-Tabelle
-- Gruppenphase mit zwei Gruppen à drei Teams
+- beliebig viele Teams mit automatischer Gruppenbildung
+- frei wählbare Gruppengröße und eigener Termin pro Gruppe
 - automatischer Hin- und Rückrunden-Spielplan mit Rollenwechsel
+- global konfigurierbare Punkte, Maximalwerte, Boni und Strafen
 - streamtaugliche Punkteregel-Ansicht
 
 ## Lokal starten
