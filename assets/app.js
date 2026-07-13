@@ -953,6 +953,42 @@
     }).join('');
   }
 
+  function renderPlayerStats() {
+    const killers = new Map(), survivors = new Map();
+    const getPlayer = (map, team, player) => {
+      const key = `${team}\u0000${player}`;
+      if (!map.has(key)) map.set(key, { team, player, games: 0, hooks: 0, points: 0 });
+      return map.get(key);
+    };
+    state.rounds.forEach(round => {
+      const totals = moneyScore(round.score);
+      if (round.killerPlayer) {
+        const killer = getPlayer(killers, round.killerTeam, round.killerPlayer);
+        killer.games++; killer.points += totals.killer;
+        killer.hooks += (Number(round.score?.killerFirstHooks) || 0) + (Number(round.score?.killerOtherHooks) || 0);
+      }
+      (round.survivorPlayers || []).forEach(player => {
+        const survivor = getPlayer(survivors, round.survivorTeam, player);
+        survivor.games++; survivor.points += totals.survivor;
+        survivor.hooks += Math.max(0, Math.min(3, Number(round.hooksByPlayer?.[player]) || 0));
+      });
+    });
+    const killerRows = [...killers.values()].sort((a, b) => b.hooks - a.hooks || b.points - a.points || b.games - a.games || a.player.localeCompare(b.player, 'de'));
+    const survivorRows = [...survivors.values()].sort((a, b) => (a.hooks / a.games) - (b.hooks / b.games) || b.points - a.points || b.games - a.games || a.player.localeCompare(b.player, 'de'));
+    const average = row => (row.hooks / row.games).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    byId('playerRoundCount').textContent = state.rounds.length;
+    byId('killerPlayerCount').textContent = killerRows.length;
+    byId('survivorPlayerCount').textContent = survivorRows.length;
+    byId('killerPlayerRows').innerHTML = killerRows.length ? killerRows.map((row, index) => `<article class="player-stat-row ${index < 3 ? 'podium' : ''}"><span>${String(index + 1).padStart(2, '0')}</span><div><b>${esc(row.player)}</b><small>${esc(row.team)} · Ø ${average(row)} Hooks</small></div><span>${row.games}</span><strong>${row.hooks}</strong><em>${row.points}</em></article>`).join('') : '<div class="player-stat-empty"><b>Noch keine Killer-Statistik</b><span>Wähle bei einem Spiel den Killer-Spieler aus und schließe die Wertung ab.</span></div>';
+    byId('survivorPlayerRows').innerHTML = survivorRows.length ? survivorRows.map((row, index) => {
+      const avg = row.hooks / row.games;
+      const rating = avg === 0 ? 'Unberührt' : avg <= 1 ? 'Schwer zu fangen' : avg <= 2 ? 'Unter Druck' : 'Stark gefährdet';
+      return `<article class="player-stat-row ${index < 3 ? 'podium' : ''} ${avg <= 1 ? 'survivor-strong' : avg > 2 ? 'survivor-danger' : ''}"><span>${String(index + 1).padStart(2, '0')}</span><div><b>${esc(row.player)}</b><small>${esc(row.team)} · ${rating} · ${row.hooks} gesamt</small></div><span>${row.games}</span><strong>${average(row)}</strong><em>${row.points}</em></article>`;
+    }).join('') : '<div class="player-stat-empty"><b>Noch keine Survivor-Statistik</b><span>Markiere die angetretenen Survivor und schließe anschließend ein Spiel ab.</span></div>';
+    const last = state.rounds.at(-1)?.finishedAt;
+    byId('playerStatsTimestamp').textContent = last ? `Letzte Wertung ${formatTime(last)}` : 'Noch keine Wertung';
+  }
+
   function renderRules() {
     const s = scoring();
     byId('ruleFirstHook').textContent = `${s.killerFirstHookPoints} P`;
@@ -977,5 +1013,6 @@
   if (page === 'scoreboard') { renderScoreboard(); listenForUpdates(renderScoreboard); }
   if (page === 'standings') { renderStandings(); listenForUpdates(renderStandings); }
   if (page === 'bracket') { renderBracket(); listenForUpdates(renderBracket); }
+  if (page === 'players') { renderPlayerStats(); listenForUpdates(renderPlayerStats); }
   if (page === 'rules') { renderRules(); listenForUpdates(renderRules); }
 })();

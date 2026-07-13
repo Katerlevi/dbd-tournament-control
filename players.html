@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spieler-Statistiken · DBD Tournament Control</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="players">
+  <header class="site-header">
+    <a class="brand" href="index.html"><span class="tally">||||</span><span>DBD Tournament Control</span></a>
+    <nav>
+      <a href="index.html">Steuerung</a>
+      <a href="teams.html">Teams</a>
+      <a class="active" href="players.html">Spieler-Stats</a>
+      <a href="scoreboard.html" target="_blank">Live-Punktestand</a>
+      <a href="standings.html" target="_blank">Live-Tabelle</a>
+      <a href="bracket.html" target="_blank">Turnierbaum</a>
+    </nav>
+  </header>
+  <main class="admin-shell player-stats-shell">
+    <section class="hero compact-hero player-stats-hero">
+      <p class="eyebrow">Live Performance</p>
+      <h1>Spieler-Statistiken</h1>
+      <p>Killer wollen möglichst viele Hooks erzielen. Survivor stehen besser da, je weniger Hooks sie kassieren.</p>
+      <div class="player-stat-summary"><div><span>Gewertete Spiele</span><strong id="playerRoundCount">0</strong></div><div><span>Killer erfasst</span><strong id="killerPlayerCount">0</strong></div><div><span>Survivor erfasst</span><strong id="survivorPlayerCount">0</strong></div></div>
+    </section>
+    <div class="player-leaderboards">
+      <section class="player-board killer-player-board">
+        <header><div><p>Killer-Rangliste</p><h2>Mehr Hooks ist besser</h2></div><span>Hooks ↓ · Punkte ↓</span></header>
+        <div class="player-board-head"><span>#</span><span>Spieler & Team</span><span>Spiele</span><span>Hooks</span><span>Punkte</span></div>
+        <div id="killerPlayerRows" class="player-board-rows"></div>
+      </section>
+      <section class="player-board survivor-player-board">
+        <header><div><p>Survivor-Rangliste</p><h2>Weniger Hooks ist besser</h2></div><span>Ø Hooks ↑ · Team-Punkte ↓</span></header>
+        <div class="player-board-head"><span>#</span><span>Spieler & Team</span><span>Spiele</span><span>Hooks Ø</span><span>Team-Punkte</span></div>
+        <div id="survivorPlayerRows" class="player-board-rows"></div>
+      </section>
+    </div>
+    <footer class="player-stats-footer"><span><i class="live-dot"></i> Automatisch aus gewerteten Spielen</span><span id="playerStatsTimestamp">Noch keine Wertung</span></footer>
+    <p class="player-stats-note">Survivor-Punkte werden als Team-Punkte dargestellt, da Generatoren und Escapes für die gesamte Survivor-Aufstellung gewertet werden. Die persönlichen Hooks werden pro Spieler einzeln gezählt.</p>
+  </main>
+  <script src="assets/app.js"></script>
+</body>
+</html>
