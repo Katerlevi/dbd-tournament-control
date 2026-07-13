@@ -32,10 +32,21 @@
         <div class="tournament-settings">
           <label>Teams pro Gruppe<input id="groupSize" type="number" min="2" max="12" value="3"><small>Neue Gruppen werden automatisch angelegt.</small></label>
           <label>Turniermodus<select id="tournamentFormat"><option value="groups">Nur Gruppenphase</option><option value="groups-ko">Gruppenphase + K.-o.-Runde</option></select><small>Der Turnierbaum passt sich automatisch an.</small></label>
-          <label class="ko-setting">Teams in der K.-o.-Runde<select id="knockoutSize"><option value="2">2 Teams · Finale</option><option value="4">4 Teams · Halbfinale</option><option value="8">8 Teams · Viertelfinale</option><option value="16">16 Teams · Achtelfinale</option></select></label>
+          <label class="ko-setting">Maximale Teams in der K.-o.-Runde<select id="knockoutSize"><option value="2">2 Teams · Finale</option><option value="4">4 Teams · Halbfinale</option><option value="8">8 Teams · Viertelfinale</option><option value="16">16 Teams · Achtelfinale</option></select><small>Die tatsächliche Größe richtet sich nach den Qualifikanten.</small></label>
           <label class="ko-setting">Platzierungsspiel<select id="placementMatch"><option value="0">Keines</option><option value="3">Spiel um Platz 3</option></select></label>
           <div class="settings-note"><b>Globale Punktevergabe</b><span>Diese Werte gelten für jede Runde. Änderungen berechnen auch vorhandene Wertungen neu.</span></div>
           <label class="settings-switch"><span><b>Mögliche Punkte live anzeigen</b><small>Zeigt in der OBS-Punktetafel die erreichten Punkte und das Maximum.</small></span><input id="showPotentialPoints" type="checkbox"><i></i></label>
+        </div>
+        <div class="tournament-rules ko-setting">
+          <div class="rule-config-heading"><div><b>Qualifikation & Turnierregeln</b><small id="qualificationPreview">Platz 1 und 2 jeder Gruppe qualifizieren sich.</small></div><span class="badge">Auswählbar</span></div>
+          <div class="rule-config-grid">
+            <label>Qualifikanten je Gruppe<select id="qualifiersPerGroup"><option value="1">Der Gruppensieger</option><option value="2">Die besten 2 Teams</option><option value="3">Die besten 3 Teams</option><option value="4">Die besten 4 Teams</option></select></label>
+            <label>Setzverfahren<select id="seedingMode"><option value="cross-group">Gruppen kreuzen · A1–B2</option><option value="overall">Gesamtrangliste · 1–Letzter</option></select></label>
+            <label>Regel bei Punktgleichheit<select id="groupTiebreaker"><option value="head-to-head">Direkter Vergleich</option><option value="difference">Punktedifferenz</option><option value="wins">Mehr gewonnene Spiele</option></select></label>
+            <label>K.-o. bei Gesamtgleichstand<select id="knockoutTiebreaker"><option value="higher-seed">Besserer Gruppen-Setzplatz</option><option value="best-game">Höhere beste Einzelwertung</option></select></label>
+            <label class="settings-switch compact"><span><b>Gruppen-Doppelspiele</b><small>Jede Paarung mit sofortigem Rollenwechsel.</small></span><input id="groupDoubleRound" type="checkbox"><i></i></label>
+            <label class="settings-switch compact"><span><b>K.-o.-Doppelspiele</b><small>Weiterkommen nach beiden Rollen.</small></span><input id="knockoutDoubleRound" type="checkbox"><i></i></label>
+          </div>
         </div>
         <div class="scoring-settings-grid">
           <fieldset><legend>Killer</legend>
@@ -129,7 +140,7 @@
 
       <section class="panel full" id="bracketPanel">
         <div class="panel-heading"><div><p class="kicker">05</p><h2>Turnierbaum & alle Spiele</h2></div><a class="text-btn" href="bracket.html" target="_blank">OBS-Ansicht öffnen ↗</a></div>
-        <p class="muted">Die Teams werden automatisch verteilt. Jede Paarung wird als Hin- und Rückrunde gespielt – dabei wechseln Killer- und Survivor-Rolle automatisch.</p>
+        <p class="muted">Die Teams werden automatisch verteilt. Einzel- oder Doppelspiele, Qualifikation und K.-o.-Setzung richten sich nach den gewählten Turnierregeln.</p>
         <div id="bracketEditor" class="group-admin"></div>
       </section>
     </div>
