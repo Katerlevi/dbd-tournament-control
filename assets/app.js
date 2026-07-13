@@ -562,10 +562,12 @@
 
     function renderScore() {
       const s = scoring(), lim = scoreLimits();
-      const survivorSacrificed = state.current.survivorPlayers.some(player => (Number(state.current.hooksByPlayer[player]) || 0) >= 3);
-      const survivorEscapeLimit = survivorSacrificed ? Math.max(0, s.survivorEscapeMax - 1) : s.survivorEscapeMax;
+      const sacrificedSurvivors = state.current.survivorPlayers.filter(player => (Number(state.current.hooksByPlayer[player]) || 0) >= 3).length;
+      const survivorSacrificed = sacrificedSurvivors > 0;
+      const survivorEscapeLimit = Math.max(0, s.survivorEscapeMax - sacrificedSurvivors);
       scoreInputs.survivorEscapes = Math.min(scoreInputs.survivorEscapes, survivorEscapeLimit);
       byId('survivorEscapesValue').textContent = scoreInputs.survivorEscapes;
+      byId('survivorEscapesRule').textContent = `${s.survivorEscapePoints} Punkte · aktuell max. ${survivorEscapeLimit}${sacrificedSurvivors ? ` · ${sacrificedSurvivors} gestorben` : ''}`;
       if (scoreInputs.survivorEscapes > 0) scoreInputs.killerFourKill = false;
       scoreInputs.survivorFourEscape = !survivorSacrificed && s.survivorEscapeMax > 0 && scoreInputs.survivorEscapes >= s.survivorEscapeMax;
       const totals = currentPoints();
